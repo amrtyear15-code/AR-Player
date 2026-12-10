@@ -26,6 +26,7 @@ class MpvRenderWidget(QOpenGLWidget):
         self._proc_cb = None
         self._frameReady.connect(self.update, Qt.ConnectionType.QueuedConnection)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.setStyleSheet("background:#000;")
 
     def initializeGL(self) -> None:

@@ -27,14 +27,14 @@ class ThemeTokens:
     name: str = "Dark"
     accent_name: str = DEFAULT_ACCENT
     accent: str = ACCENTS[DEFAULT_ACCENT]
-    canvas: str = "#121212"
-    sidebar: str = "#141414"
-    card: str = "#1C1C1C"
+    canvas: str = "#0C0C0C"
+    sidebar: str = "#181818"
+    card: str = "#181818"
     elevated: str = "#262626"
-    border: str = "#2E2E2E"
-    text: str = "#EFEFEF"
-    muted: str = "#8C8C8C"
-    track: str = "#2C2C2C"
+    border: str = "#282828"
+    text: str = "#F2F2F2"
+    muted: str = "#9A9A9A"
+    track: str = "#2E2E2E"
     is_dark: bool = True
     radius: int = 5
     family: str = '"Inter", "Noto Sans", "DejaVu Sans", "Segoe UI", sans-serif'
@@ -117,9 +117,9 @@ class ThemeTokens:
                         elevated="#1E2A40", border="#293753", text="#E9EFF9",
                         muted="#8A98B0", track="#27354D", is_dark=True)
         else:
-            base.update(canvas="#121212", sidebar="#141414", card="#1C1C1C",
-                        elevated="#262626", border="#2E2E2E", text="#EFEFEF",
-                        muted="#8C8C8C", track="#2C2C2C", is_dark=True)
+            base.update(canvas="#0C0C0C", sidebar="#181818", card="#181818",
+                        elevated="#262626", border="#282828", text="#F2F2F2",
+                        muted="#9A9A9A", track="#2E2E2E", is_dark=True)
         base["font_px"] = font_px
         return cls(**base)
 
@@ -143,6 +143,7 @@ class ThemeTokens:
     def qss(self) -> str:
         t = self
         px = getattr(self, "font_px", 13)
+        hairline = "rgba(255, 255, 255, 0.08)" if t.is_dark else "rgba(0, 0, 0, 0.08)"
         return f"""
 * {{ outline: 0; }}
 QWidget {{
@@ -151,13 +152,13 @@ QWidget {{
     selection-background-color: {t.accent}; selection-color: {t.on_accent};
 }}
 QWidget#Root, QMainWindow, QDialog {{ background: {t.canvas}; }}
-QWidget#TopBar {{ background: {t.sidebar}; border-bottom: 1px solid {t.border}; }}
-QWidget#BottomBar {{ background: {t.sidebar}; border-top: 1px solid {t.border}; }}
-QWidget#NavRail {{ background: {t.sidebar}; border-right: 1px solid {t.border}; }}
-QWidget#Sidebar, QWidget#Drawer {{ background: {t.sidebar}; border-left: 1px solid {t.border}; }}
-QWidget#Panel {{ background: {t.card}; border: 1px solid {t.border}; border-radius: {t.radius}px; }}
-QWidget#Card {{ background: {t.card}; border: 1px solid {t.border}; border-radius: {t.radius}px; }}
-QWidget#Elevated {{ background: {t.elevated}; border: 1px solid {t.border}; border-radius: {t.radius}px; }}
+QWidget#TopBar {{ background: {t.sidebar}; border-bottom: 1px solid {hairline}; }}
+QWidget#BottomBar {{ background: {t.sidebar}; border-top: 1px solid {hairline}; }}
+QWidget#NavRail {{ background: {t.sidebar}; border-right: 1px solid {hairline}; }}
+QWidget#Sidebar, QWidget#Drawer {{ background: {t.sidebar}; border-left: 1px solid {hairline}; }}
+QWidget#Panel {{ background: {t.card}; border: 1px solid {hairline}; border-radius: {t.radius}px; }}
+QWidget#Card {{ background: {t.card}; border: 1px solid {hairline}; border-radius: {t.radius}px; }}
+QWidget#Elevated {{ background: {t.elevated}; border: 1px solid {hairline}; border-radius: {t.radius}px; }}
 QWidget#MiniPlayer {{ background: {t.elevated}; border: 1px solid {t.border}; border-radius: 6px; }}
 QWidget#Toast {{ background: {t.elevated}; border: 1px solid {t.border}; border-radius: 6px; }}
 QWidget#ResumePill {{ background: {t.elevated}; border: 1px solid {t.border}; border-radius: 6px; }}
@@ -176,7 +177,7 @@ QLabel#SectionHeader {{ color: {t.muted}; font-size: {px - 1}px; font-weight: 70
     letter-spacing: 1px; text-transform: uppercase; }}
 QLabel#Wordmark {{ font-size: {px + 3}px; font-weight: 700; letter-spacing: 0.3px; }}
 QLabel#Title {{ font-weight: 600; color: {t.text}; }}
-QLabel#SeekTime {{ color: {t.text}; font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+QLabel#Timecode, QLabel#SeekTime {{ color: {t.text}; font-family: "Inter", "JetBrains Mono", "DejaVu Sans Mono", monospace;
     font-size: {px - 1}px; font-weight: 500; }}
 QLabel#SeekTimeDim {{ color: {t.muted}; font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
     font-size: {px - 1}px; }}

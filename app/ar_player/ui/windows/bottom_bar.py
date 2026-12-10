@@ -19,33 +19,34 @@ from PyQt6.QtWidgets import (
 )
 
 from ..theme import theme
+from ..theme.icons import IconFactory
 from ..widgets.common import IconButton, clock
 from ..widgets.seekbar import SeekBar
 from ..widgets.thumb_card import ThumbCard
 from ..widgets.volume_cone import VolumeCone
 
 DEFAULT_TOP_ORDER = [
+    "time_left",
     "seekbar",
+    "time_right",
 ]
 
 DEFAULT_BOTTOM_ORDER = [
     "drawer",
-    "open",
-    "play",
-    "stop",
+    "media_title",
+    "spacer",
     "prev",
+    "play",
     "next",
-    "sep_1",
+    "spacer_2",
     "mute",
     "volume_cone",
-    "spacer",
-    "time",
     "speed",
     "sep_2",
     "subtitles",
-    "pip",
-    "fullscreen",
+    "audio",
     "sidebar",
+    "fullscreen",
 ]
 
 
@@ -201,19 +202,46 @@ class BottomBar(QWidget):
             return w
 
         self.drawer_button = _reg("drawer", IconButton("sidebar_left", 17, "Left Library Sidebar (F12)", checkable=True), "drawer")
-        self.open_btn = _reg("open", IconButton("folder", 17, "Open File (Ctrl+O)"), "open")
-        self.play_btn = _reg("play", IconButton("play", 20, "Play / Pause (Space)"), "play_pause")
+        self.open_btn = _reg("open", IconButton("folder", 17, "Open File (Ctrl+O)"), "open_file")
+
+        self.media_badge = QWidget()
+        mb_lay = QHBoxLayout(self.media_badge)
+        mb_lay.setContentsMargins(2, 0, 4, 0)
+        mb_lay.setSpacing(6)
+        self.series_pill = QLabel("")
+        self.series_pill.setObjectName("Pill")
+        self.series_pill.hide()
+        mb_lay.addWidget(self.series_pill)
+        self.media_title_lbl = QLabel("Nothing playing")
+        self.media_title_lbl.setObjectName("Meta")
+        self.media_title_lbl.setMaximumWidth(210)
+        mb_lay.addWidget(self.media_title_lbl)
+        _reg("media_title", self.media_badge)
+
+        self.play_btn = _reg("play", IconButton("play", 18, "Play / Pause (Space)"), "play_pause")
+        self.play_btn.setObjectName("PlayButton")
+        self.play_btn.setFixedSize(36, 36)
         self.stop_btn = _reg("stop", IconButton("stop", 17, "Stop (Ctrl+.)"), "stop")
-        self.prev_btn = _reg("prev", IconButton("prev", 17, "Previous (PageUp)"), "previous")
-        self.next_btn = _reg("next", IconButton("next", 17, "Next (PageDown)"), "next")
+        self.prev_btn = _reg("prev", IconButton("prev", 17, "Previous (Ctrl+Left)"), "prev")
+        self.next_btn = _reg("next", IconButton("next", 17, "Next (Ctrl+Right)"), "next")
         self.seek_back_btn = _reg("seek_back", IconButton("skip_back", 17, "Back 10s (Left)"), "seek_back10")
-        self.seek_fwd_btn = _reg("seek_fwd", IconButton("skip_forward", 17, "Forward 10s (Right)"), "seek_forward10")
-        self.frame_back_btn = _reg("frame_back", IconButton("frame_back", 17, "Previous Frame (,)"), "frame_back")
-        self.frame_fwd_btn = _reg("frame_fwd", IconButton("frame_forward", 17, "Next Frame (.)"), "frame_forward")
+        self.seek_fwd_btn = _reg("seek_fwd", IconButton("skip_forward", 17, "Forward 10s (Right)"), "seek_forward15")
+        self.frame_back_btn = _reg("frame_back", IconButton("frame_back", 17, "Previous Frame (D)"), "frame_prev")
+        self.frame_fwd_btn = _reg("frame_fwd", IconButton("frame_forward", 17, "Next Frame (F)"), "frame_next")
         self.mute_btn = _reg("mute", IconButton("volume", 17, "Mute (M)"), "mute")
 
         self.volume = _reg("volume_cone", VolumeCone())
         self.volume.volumeChanged.connect(self.volumeChanged)
+
+        self.time_left = QLabel("00:00")
+        self.time_left.setObjectName("Timecode")
+        self.time_left.setStyleSheet("font-size: 11px; font-weight: 500; padding: 0 4px;")
+        _reg("time_left", self.time_left)
+
+        self.time_right = QLabel("00:00 / -00:00")
+        self.time_right.setObjectName("SeekTimeDim")
+        self.time_right.setStyleSheet("font-size: 11px; font-weight: 500; padding: 0 4px;")
+        _reg("time_right", self.time_right)
 
         self.time_label = QLabel("00:00 / 00:00")
         self.time_label.setObjectName("Timecode")
@@ -230,16 +258,34 @@ class BottomBar(QWidget):
         )
         _reg("speed", self.speed_button, "speed")
 
-        self.ab_btn = _reg("ab_loop", IconButton("ab_loop", 17, "A-B Loop"), "ab_loop")
-        self.bookmark_btn = _reg("bookmark", IconButton("bookmark", 17, "Add Bookmark (B)"), "bookmark")
-        self.screenshot_btn = _reg("screenshot", IconButton("screenshot", 17, "Screenshot (S)"), "screenshot")
-        self.subtitles_button = _reg("subtitles", IconButton("subtitles", 17, "Subtitles (V)", checkable=True), "subtitles")
+        self.ab_btn = _reg("ab_loop", IconButton("ab_loop", 17, "A-B Loop"), "ab_start")
+        self.bookmark_btn = _reg("bookmark", IconButton("bookmark", 17, "Add Bookmark (P)"), "bookmark_add")
+        self.screenshot_btn = _reg("screenshot", IconButton("screenshot", 17, "Screenshot (Ctrl+E)"), "screenshot")
+        self.subtitles_button = _reg("subtitles", IconButton("subtitles", 17, "Subtitles (F7)"), "subtitles")
         self.audio_btn = _reg("audio", IconButton("audio", 17, "Audio Track (A)"), "audio")
         self.pip_button = _reg("pip", IconButton("pip", 17, "Picture-in-Picture", checkable=True), "pip")
-        self.fullscreen_button = _reg("fullscreen", IconButton("fullscreen", 17, "Fullscreen (F)", checkable=True), "fullscreen")
-        self.playlist_btn = _reg("playlist", IconButton("playlists", 17, "Playlist / Queue"), "sidebar")
-        self.settings_btn = _reg("settings", IconButton("settings", 17, "Preferences"), "settings")
+        self.fullscreen_button = _reg("fullscreen", IconButton("fullscreen", 17, "Fullscreen (Enter)", checkable=True), "fullscreen")
+        self.playlist_btn = _reg("playlist", IconButton("playlists", 17, "Playlist / Queue (F3)"), "playlist")
+        self.settings_btn = _reg("settings", IconButton("settings", 17, "Preferences (Ctrl+P)"), "settings")
         self.sidebar_button = _reg("sidebar", IconButton("sidebar_right", 17, "Right Studio Sidebar (F6)", checkable=True), "sidebar")
+        self.seek_back15_btn = _reg("seek_back15", IconButton("skip_back", 17, "Backward 15s"), "seek_back15")
+        self.seek_fwd15_btn = _reg("seek_fwd15", IconButton("skip_forward", 17, "Forward 15s"), "seek_forward15")
+        self.repeat_btn = _reg("repeat", IconButton("repeat", 17, "Repeat (L)"), "repeat")
+        self.shuffle_btn = _reg("shuffle", IconButton("shuffle", 17, "Shuffle"), "shuffle")
+        self.record_btn = _reg("record", IconButton("record", 17, "Record (Alt+C)"), "record")
+        self.hdr_btn = _reg("hdr", IconButton("hdr", 17, "HDR Tone Mapping"), "hdr")
+        self.zoom_btn = _reg("zoom", IconButton("zoom", 17, "Zoom"), "zoom")
+        self.quit_btn = _reg("quit", IconButton("power", 17, "Quit (Ctrl+Q)"), "quit")
+        self.home_btn = _reg("home", IconButton("home", 17, "Go Home"), "home")
+        self.thumb_btn = _reg("thumbnail", IconButton("camera", 17, "Toggle Hover Thumbnails"), "thumbnail")
+        self.properties_btn = _reg("properties", IconButton("info", 17, "Properties"), "properties")
+        self.replay_btn = _reg("replay", IconButton("repeat", 17, "Replay"), "replay")
+        self.chapters_btn = _reg("chapters", IconButton("chapters", 17, "Chapters"), "chapters")
+        self.favorite_btn = _reg("favorite", IconButton("star", 17, "Favorite"), "favorite")
+        self.bookmarks_btn = _reg("bookmarks", IconButton("bookmark_solid", 17, "Bookmarks (H)"), "bookmarks_show")
+        self.artist_lbl = _reg("artist_name", QLabel("Artist"))
+        self.folder_lbl = _reg("folder_name", QLabel("Folder"))
+        self.playlist_lbl = _reg("playlist_name", QLabel("Playlist"))
 
         _reg("sep_1", _ToolbarDivider())
         _reg("sep_2", _ToolbarDivider())
@@ -252,15 +298,16 @@ class BottomBar(QWidget):
     # -- Persistence & Layout Construction ------------------------------
     def _load_layout(self) -> None:
         settings = QSettings("ARPlayer", "Toolbar")
+        customized = bool(settings.value("user_customized", False, type=bool))
         saved_top = settings.value("top_order", None)
         saved_bottom = settings.value("bottom_order", None)
 
-        if isinstance(saved_top, list):
+        if customized and isinstance(saved_top, list):
             self._top_order = [str(x) for x in saved_top]
         else:
             self._top_order = list(DEFAULT_TOP_ORDER)
 
-        if isinstance(saved_bottom, list) and saved_bottom:
+        if customized and isinstance(saved_bottom, list) and saved_bottom:
             self._bottom_order = [str(x) for x in saved_bottom]
         else:
             self._bottom_order = list(DEFAULT_BOTTOM_ORDER)
@@ -273,6 +320,7 @@ class BottomBar(QWidget):
 
     def _save_layout(self) -> None:
         settings = QSettings("ARPlayer", "Toolbar")
+        settings.setValue("user_customized", True)
         settings.setValue("top_order", self._top_order)
         settings.setValue("bottom_order", self._bottom_order)
         settings.setValue("flip_rows", self._flip_rows)
@@ -589,8 +637,14 @@ class BottomBar(QWidget):
     def _style_play_button(self, paused: bool | None = None) -> None:
         if paused is not None:
             self._paused = bool(paused)
-        self.play_btn.set_icon_name("play" if self._paused else "pause")
-        self.play_btn.refresh(theme())
+        t = theme()
+        self.play_btn.setIcon(IconFactory.icon(
+            "play" if self._paused else "pause", 18, t.on_accent, t.accent))
+        self.play_btn.setStyleSheet(
+            f"QPushButton#PlayButton {{ background: {t.accent}; border: none; border-radius: 6px; padding: 0; }}"
+            f"QPushButton#PlayButton:hover {{ background: {t.accent_hover}; }}"
+            f"QPushButton#PlayButton:pressed {{ background: {t.accent_pressed}; }}"
+        )
 
     def set_playback(self, paused: bool, speed: float = 1.0) -> None:
         self._style_play_button(paused)
@@ -601,6 +655,17 @@ class BottomBar(QWidget):
 
     def set_media(self, media: dict) -> None:
         self._media = dict(media or {})
+        title = str(self._media.get("title") or "Nothing playing")
+        fm = self.media_title_lbl.fontMetrics()
+        self.media_title_lbl.setText(fm.elidedText(title, Qt.TextElideMode.ElideRight, 200))
+        season = self._media.get("season")
+        episode = self._media.get("episode")
+        if season is not None:
+            pill = f"S{int(season):02d}" + (f"E{int(episode):02d}" if episode is not None else "")
+            self.series_pill.setText(pill)
+            self.series_pill.show()
+        else:
+            self.series_pill.hide()
         self.seekbar.set_media(self._duration, self.seekbar.chapters, self.seekbar.bookmarks)
 
     def set_duration(self, duration: float) -> None:
@@ -621,7 +686,12 @@ class BottomBar(QWidget):
         self.seekbar.set_bookmarks(marks or [])
 
     def set_time(self, position: float, duration: float) -> None:
-        self.time_label.setText(f"{clock(position)} / {clock(duration)}")
+        cur = clock(position)
+        tot = clock(duration)
+        rem = clock(max(0.0, float(duration or 0.0) - float(position or 0.0)))
+        self.time_label.setText(f"{cur} / {tot}")
+        self.time_left.setText(cur)
+        self.time_right.setText(f"{tot}  /  -{rem}")
 
     def set_volume(self, value: int, muted: bool) -> None:
         self.volume.setValue(0 if muted else value)

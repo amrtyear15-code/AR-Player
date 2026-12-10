@@ -12,8 +12,9 @@ from ..theme.icons import IconFactory
 class NavButton(QToolButton):
     def __init__(self, key: str, icon: str, label: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.key, self.icon_name = key, icon
+        self.key, self.icon_name, self.label_text = key, icon, label
         self.setToolTip(label)
+        self.setText(f"  {label}")
         self.setCheckable(True)
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.setFixedSize(38, 38)
@@ -22,11 +23,23 @@ class NavButton(QToolButton):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.refresh()
 
+    def set_expanded(self, expanded: bool) -> None:
+        if expanded:
+            self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            self.setFixedSize(160, 38)
+        else:
+            self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+            self.setFixedSize(38, 38)
+        self.refresh()
+
     def refresh(self) -> None:
         t = theme()
         on = self.isChecked()
+        pad = "padding-left:10px; text-align:left;" if self.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonTextBesideIcon else ""
         self.setStyleSheet(
-            f"QToolButton {{ background:{t.elevated if on else 'transparent'}; border:none; border-radius:6px; }}"
+            f"QToolButton {{ background:{t.elevated if on else 'transparent'}; "
+            f"color:{t.accent if on else t.text}; border:none; border-radius:6px; "
+            f"font-size:12px; font-weight:{'600' if on else '500'}; {pad} }}"
             f"QToolButton:hover {{ background:{t.elevated}; }}"
         )
         self.setIcon(IconFactory.icon(self.icon_name, 19, t.accent if on else t.muted, t.accent))
@@ -55,11 +68,18 @@ class NavRail(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("NavRail")
+        self._expanded = False
         self.setFixedWidth(54)
         self._buttons: dict[str, NavButton] = {}
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 56, 6, 134)
         lay.setSpacing(6)
+        self.collapse_btn = QToolButton()
+        self.collapse_btn.setFixedSize(38, 32)
+        self.collapse_btn.setToolTip("Expand / Collapse Navigation")
+        self.collapse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.collapse_btn.clicked.connect(self.toggle_expanded)
+        lay.addWidget(self.collapse_btn, alignment=Qt.AlignmentFlag.AlignHCenter)
         grp = QButtonGroup(self)
         grp.setExclusive(True)
         for k, ic, lb in self.ITEMS:
@@ -70,6 +90,7 @@ class NavRail(QWidget):
             self._buttons[k] = b
         self.add_button = QToolButton()
         self.add_button.setFixedSize(38, 38)
+        self.add_button.setToolTip("Create playlist")
         self.add_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.add_button.clicked.connect(self.newPlaylist)
         lay.addWidget(self.add_button, alignment=Qt.AlignmentFlag.AlignHCenter)
@@ -86,6 +107,7 @@ class NavRail(QWidget):
         lay.addStretch(1)
         self.settings = QToolButton()
         self.settings.setFixedSize(38, 36)
+        self.settings.setToolTip("Settings")
         self.settings.setCursor(Qt.CursorShape.PointingHandCursor)
         self.settings.clicked.connect(lambda: self.navigate.emit("settings"))
         lay.addWidget(self.settings, alignment=Qt.AlignmentFlag.AlignHCenter)
@@ -95,6 +117,13 @@ class NavRail(QWidget):
         self.profile.setCursor(Qt.CursorShape.PointingHandCursor)
         self.profile.clicked.connect(self.profileClicked)
         lay.addWidget(self.profile, alignment=Qt.AlignmentFlag.AlignHCenter)
+        self.refresh()
+
+    def toggle_expanded(self) -> None:
+        self._expanded = not self._expanded
+        self.setFixedWidth(176 if self._expanded else 54)
+        for b in (*self._buttons.values(), self.pinned, self.pinned2):
+            b.set_expanded(self._expanded)
         self.refresh()
 
     def set_active(self, key: str) -> None:
@@ -110,6 +139,8 @@ class NavRail(QWidget):
 
     def refresh(self) -> None:
         t = theme()
+        self.collapse_btn.setIcon(IconFactory.icon(
+            "chevron_left" if self._expanded else "chevron_right", 16, t.muted, t.accent))
         for b in self._buttons.values():
             b.refresh()
         self.pinned.refresh()

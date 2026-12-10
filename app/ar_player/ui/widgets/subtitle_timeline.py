@@ -112,10 +112,8 @@ class SubtitleTimeline(QWidget):
         self._dragging = False
 
     def wheelEvent(self, event) -> None:
-        step = 50 if event.angleDelta().y() > 0 else -50
-        self.offset_ms += step
-        self.update()
-        self.offsetChanged.emit(self.offset_ms)
+        # Let enclosing scroll areas scroll instead of shifting cue offset on hover.
+        event.ignore()
 
 
 def _clk(ms: int) -> str:

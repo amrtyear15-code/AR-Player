@@ -137,6 +137,7 @@ class FolderRow(QWidget):
 
 
 class HomePage(QWidget):
+    filesSelected = pyqtSignal(list)
     playMedia = pyqtSignal(dict)
     openLibrary = pyqtSignal(str)
     settingsRequested = pyqtSignal()
@@ -186,27 +187,29 @@ class HomePage(QWidget):
         header.addWidget(add)
         self.layout_.addLayout(header)
 
-        self.continue_title = SectionTitle("Continue Watching", "See all")
+        self.continue_title = SectionTitle("Continue Watching  ›", "See all")
         self.continue_title.action_button.clicked.connect(lambda: self.openLibrary.emit("recent"))
         self.layout_.addWidget(self.continue_title)
-        self.continue_row = QHBoxLayout()
-        self.continue_row.setSpacing(16)
-        self.continue_row.setContentsMargins(0, 0, 0, 0)
-        self.layout_.addLayout(self.continue_row)
+        self.continue_scroll, self.continue_row = self._shelf(214)
+        self.layout_.addWidget(self.continue_scroll)
 
-        self.listen_title = SectionTitle("Listen Again", "Open music")
+        self.listen_title = SectionTitle("Listen Again  ›", "Open music")
         self.listen_title.action_button.clicked.connect(lambda: self.openLibrary.emit("music"))
         self.layout_.addWidget(self.listen_title)
-        self.listen_row = QHBoxLayout()
-        self.listen_row.setSpacing(16)
-        self.listen_row.addStretch(1)
-        self.layout_.addLayout(self.listen_row)
+        self.listen_scroll, self.listen_row = self._shelf(186)
+        self.layout_.addWidget(self.listen_scroll)
+
+        self.artists_title = SectionTitle("Frequently Listened Artists  ›", "All artists")
+        self.artists_title.action_button.clicked.connect(lambda: self.openLibrary.emit("music"))
+        self.layout_.addWidget(self.artists_title)
+        self.artists_scroll, self.artists_row = self._shelf(110)
+        self.layout_.addWidget(self.artists_scroll)
 
         bottom = QHBoxLayout()
         bottom.setSpacing(24)
         left_col = QVBoxLayout()
         left_col.setSpacing(4)
-        left_title = QLabel("Frequently visited folders")
+        left_title = QLabel("Frequently visited folders  ›")
         left_title.setObjectName("H3")
         left_col.addWidget(left_title)
         self.folders_box = QWidget()
@@ -217,7 +220,7 @@ class HomePage(QWidget):
         bottom.addLayout(left_col, 1)
         right_col = QVBoxLayout()
         right_col.setSpacing(4)
-        right_title = QLabel("Your playlists")
+        right_title = QLabel("Frequently visited playlists")
         right_title.setObjectName("H3")
         right_col.addWidget(right_title)
         self.playlists_box = QWidget()
@@ -230,16 +233,29 @@ class HomePage(QWidget):
         self.layout_.addStretch(1)
         self.refresh()
 
+    def _shelf(self, height: int) -> tuple[QScrollArea, QHBoxLayout]:
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFixedHeight(height)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        body = QWidget()
+        row = QHBoxLayout(body)
+        row.setContentsMargins(0, 0, 0, 4)
+        row.setSpacing(16)
+        scroll.setWidget(body)
+        return scroll, row
+
     def refresh(self) -> None:
         from ...services.library_indexer import demo_home_labels
         labels = demo_home_labels()
         self.greeting.setText(labels["greeting"])
         self.date.setText(f"{labels['date']}  ·  \u2066Your library, exactly where you left it.\u2069")
         self._clear(self.continue_row)
-        rows = self.hub.watch.continue_watching(4)
+        rows = self.hub.watch.continue_watching(8)
         if not rows:
-            rows = self.hub.media.with_progress("video", 4)
-        for row in rows[:3]:
+            rows = self.hub.media.with_progress("video", 8)
+        for row in rows[:6]:
             card = MediaCard(dict(row), width=278)
             card.activated.connect(self.playMedia)
             card.bookmarkClicked.connect(self._toggle_bookmark)
@@ -254,7 +270,7 @@ class HomePage(QWidget):
                       COALESCE(MAX(h.last_played), 0) AS last_played
                FROM media m LEFT JOIN watch_history h ON h.media_id=m.id
                WHERE m.kind='audio' AND m.album IS NOT NULL
-               GROUP BY album ORDER BY last_played DESC LIMIT 5""")
+               GROUP BY album ORDER BY last_played DESC LIMIT 8""")
         for album in albums:
             tile = AlbumTile(dict(album), 128)
             tile.activated.connect(self.playMedia)
@@ -264,6 +280,27 @@ class HomePage(QWidget):
             hint.setObjectName("Muted")
             self.listen_row.addWidget(hint)
         self.listen_row.addStretch(1)
+
+        self._clear(self.artists_row)
+        artists = self.hub.db.query(
+            """SELECT artist, artwork, MIN(m.id) AS id, COUNT(*) AS tracks,
+                      COALESCE(MAX(h.last_played), 0) AS last_played
+               FROM media m LEFT JOIN watch_history h ON h.media_id=m.id
+               WHERE m.kind='audio' AND m.artist IS NOT NULL AND TRIM(m.artist) != ''
+               GROUP BY artist ORDER BY last_played DESC, tracks DESC LIMIT 8""")
+        for art in artists:
+            chip = QPushButton(f"{art['artist']}  ·  {art['tracks']} tracks")
+            chip.setProperty("variant", "outline")
+            chip.setIcon(IconFactory.icon("user", 14, theme().accent, theme().accent))
+            chip.setCursor(Qt.CursorShape.PointingHandCursor)
+            chip.setFixedHeight(44)
+            chip.clicked.connect(lambda checked=False, a=str(art["artist"]): self.searchRequested.emit(a))
+            self.artists_row.addWidget(chip)
+        if not artists:
+            hint = QLabel("No artists indexed yet.")
+            hint.setObjectName("Muted")
+            self.artists_row.addWidget(hint)
+        self.artists_row.addStretch(1)
 
         self._clear(self.folders_layout)
         series = self.hub.db.query(
@@ -294,11 +331,20 @@ class HomePage(QWidget):
         self.playlistActivated.emit("playlist")
 
     def _add_media(self) -> None:
-        files, _ = QFileDialog.getOpenFileNames(self, "Open Media", "", "Media files (*.mp4 *.mkv *.mp3 *.flac *.m3u8);;All files (*)")
-        if files:
+        media_filter = (
+            "Media files (*.mp4 *.mkv *.avi *.webm *.mov *.m4v *.mp3 *.flac *.wav *.ogg *.m4a *.m3u *.m3u8);;"
+            "All files (*)"
+        )
+        files, _ = QFileDialog.getOpenFileNames(self, "Open Media", "", media_filter)
+        if not files:
+            return
+        if self.receivers(self.filesSelected) > 0:
+            self.filesSelected.emit(files)
+        else:
             for f in files:
                 self.hub.media.get_or_create(f)
             self.openLibrary.emit("videos")
+        self.refresh()
 
     def _clear(self, layout) -> None:
         while layout.count():

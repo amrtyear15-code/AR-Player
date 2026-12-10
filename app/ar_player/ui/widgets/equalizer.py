@@ -73,10 +73,8 @@ class EQBand(QWidget):
             self._apply(event.position().y())
 
     def wheelEvent(self, event) -> None:
-        step = 0.5 if event.angleDelta().y() > 0 else -0.5
-        self.value = max(-12.0, min(12.0, self.value + step))
-        self.update()
-        self.changed.emit()
+        # Let enclosing scroll areas scroll instead of changing band gain on hover.
+        event.ignore()
 
 
 class EqualizerWidget(QWidget):

@@ -51,13 +51,14 @@ class VideoStage(QWidget):
 
     def set_media(self, media: dict) -> None:
         self.media = dict(media or {})
+        path = str(self.media.get("path") or "")
+        is_audio = (self.media.get("kind") == "audio") or path.startswith("demo://audio")
+        is_real_video = bool(path and not path.startswith("demo://") and not is_audio)
         if self._renderer is not None:
-            path = str(self.media.get("path") or "")
-            is_audio = (self.media.get("kind") == "audio") or path.startswith("demo://audio")
-            is_real_video = bool(path and not path.startswith("demo://") and not is_audio)
             self._renderer.setVisible(is_real_video)
             if is_real_video:
                 self._renderer.setGeometry(self.rect())
+                self._renderer.raise_()
         self.update()
 
     def _on_position(self, _position: float) -> None:
@@ -113,8 +114,10 @@ class VideoStage(QWidget):
         if not media:
             self._paint_empty(p, rect, t)
             return
+        path = str(media.get("path") or "")
+        is_demo = not path or path.startswith("demo://")
         seed = str(media.get("artwork") or "harbour")
-        if self._renderer is not None:
+        if self._renderer is not None and self._renderer.isVisible():
             p.fillRect(rect, QColor("#000000"))
         else:
             paint_artwork(p, rect, seed, grain=True)
@@ -129,7 +132,8 @@ class VideoStage(QWidget):
         p.fillRect(QRectF(0, rect.height() * 0.62, rect.width(), rect.height() * 0.38), bottom)
 
         # top-left technical chips
-        chips = [media.get("series") or "Demo feature"]
+        default_chip = "Demo feature" if is_demo else (media.get("title") or "Video")
+        chips = [media.get("series") or default_chip]
         if media.get("season") is not None and media.get("episode") is not None:
             chips.append(f"S{int(media['season']):02d}E{int(media['episode']):02d}")
         chips.append("4K")
@@ -158,8 +162,8 @@ class VideoStage(QWidget):
                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                    "DEMO CONTENT  ·  procedural preview" if self._renderer is None else "")
 
-        # sample subtitle for the stage
-        if not self.controller.paused and self.controller.position > 20:
+        # sample subtitle for the stage (demo only)
+        if is_demo and not self.controller.paused and self.controller.position > 20:
             text = SAMPLE_SUBTITLE
             font.setPixelSize(19)
             font.setWeight(QFont.Weight.Medium)

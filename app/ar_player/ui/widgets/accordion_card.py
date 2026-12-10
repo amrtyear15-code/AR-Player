@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 from PyQt6.QtCore import QEasingCurve, QPropertyAnimation, Qt, pyqtSignal
-from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
-                             QWidget)
+from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLayout, QPushButton,
+                             QSizePolicy, QVBoxLayout, QWidget)
 
 from ..theme import theme
 from ..theme.icons import IconFactory
@@ -16,6 +16,7 @@ class AccordionCard(QFrame):
                  parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("Card")
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
         self._expanded = expanded
         self._title = title
         layout = QVBoxLayout(self)
@@ -43,9 +44,11 @@ class AccordionCard(QFrame):
         self._chevron = QLabel()
         self._header_layout.addWidget(self._chevron)
         self.body = QWidget()
+        self.body.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
         self.body_layout = QVBoxLayout(self.body)
-        self.body_layout.setContentsMargins(12, 2, 12, 12)
+        self.body_layout.setContentsMargins(12, 4, 12, 12)
         self.body_layout.setSpacing(8)
+        self.body_layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         layout.addWidget(self.body)
         self.body.setVisible(expanded)
         self.refresh()
@@ -60,6 +63,8 @@ class AccordionCard(QFrame):
         self._expanded = expanded
         self.header.setChecked(expanded)
         self.body.setVisible(expanded)
+        self.body.updateGeometry()
+        self.updateGeometry()
         self.refresh()
         self.toggled.emit(expanded)
 

@@ -25,8 +25,10 @@ class EmblemLabel(QWidget):
 
 
 class TopBar(QWidget):
+    backClicked = pyqtSignal()
     menuClicked = pyqtSignal()
     folderClicked = pyqtSignal()
+    sidebarClicked = pyqtSignal()
     pinToggled = pyqtSignal(bool)
     opacityChanged = pyqtSignal(int)
     pipClicked = pyqtSignal()
@@ -37,22 +39,36 @@ class TopBar(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("TopBar")
-        self.setFixedHeight(56)
+        self.setFixedHeight(52)
         self._drag_origin: QPoint | None = None
         t = theme()
         layout = QHBoxLayout(self)
         layout.setContentsMargins(12, 0, 8, 0)
         layout.setSpacing(8)
 
-        self.emblem = EmblemLabel(26)
+        self.back_button = IconButton("back", 16, "Back to Library")
+        self.back_button.clicked.connect(self.backClicked)
+        self.back_button.hide()
+        layout.addWidget(self.back_button)
+
+        self.emblem = EmblemLabel(24)
         layout.addWidget(self.emblem)
         wordmark = QLabel("AR Player")
         wordmark.setObjectName("Wordmark")
         layout.addWidget(wordmark)
+        self.crumb_sep = QLabel("/")
+        self.crumb_sep.setObjectName("Muted")
+        self.crumb_sep.hide()
+        layout.addWidget(self.crumb_sep)
+        self.crumb_media = QLabel("")
+        self.crumb_media.setObjectName("Meta")
+        self.crumb_media.setMaximumWidth(200)
+        self.crumb_media.hide()
+        layout.addWidget(self.crumb_media)
         self.menu_button = IconButton("more", 18, "Player menu")
         self.menu_button.clicked.connect(self.menuClicked)
         layout.addWidget(self.menu_button)
-        layout.addSpacing(10)
+        layout.addSpacing(8)
 
         self.title = QLabel("Nothing playing")
         self.title.setObjectName("Title")
@@ -69,12 +85,15 @@ class TopBar(QWidget):
         center = QHBoxLayout()
         center.setSpacing(8)
         center.addStretch(1)
+        center.addWidget(self.folder_pill)
         center.addWidget(self.title)
         center.addWidget(self.subtitle)
-        center.addWidget(self.folder_pill)
         center.addStretch(1)
         layout.addLayout(center, 1)
 
+        self.sidebar_button = IconButton("sidebar_right", 16, "Right Studio Sidebar (F6)", checkable=True)
+        self.sidebar_button.clicked.connect(self.sidebarClicked)
+        layout.addWidget(self.sidebar_button)
         self.pin = IconButton("pin", 16, "Always on top", checkable=True)
         self.pin.toggled.connect(self.pinToggled)
         layout.addWidget(self.pin)
@@ -102,9 +121,22 @@ class TopBar(QWidget):
         self.close.clicked.connect(self.closeClicked)
         layout.addWidget(self.close)
 
+    def set_theater_mode(self, theater: bool) -> None:
+        self.back_button.setVisible(bool(theater))
+
+    def set_sidebar_active(self, active: bool) -> None:
+        self.sidebar_button.setActive(bool(active))
+
     def set_media(self, title: str, series: str = "", season: int | None = None,
                   episode: int | None = None) -> None:
-        self.title.setText(title or "Nothing playing")
+        text = title or "Nothing playing"
+        self.title.setText(text)
+        has_media = bool(title and title != "Nothing playing")
+        self.crumb_sep.setVisible(has_media)
+        self.crumb_media.setVisible(has_media)
+        if has_media:
+            fm = self.crumb_media.fontMetrics()
+            self.crumb_media.setText(fm.elidedText(text, Qt.TextElideMode.ElideRight, 190))
         pieces = []
         if series:
             pieces.append(series)

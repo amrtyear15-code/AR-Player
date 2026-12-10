@@ -100,7 +100,7 @@ class PlayerController(QObject):
             instance = _mpv.MPV(
                 vo="libmpv", 
                 ao="pipewire,pulse,alsa,auto", 
-                hwdec="auto", 
+                hwdec="auto-safe", 
                 keep_open="yes", 
                 osc="no",
                 input_default_bindings=False, 
@@ -139,7 +139,8 @@ class PlayerController(QObject):
     # -- observers -------------------------------------------------------
     def _on_time(self, _name, value):
         if value is not None:
-            self.positionChanged.emit(float(value))
+            self.position = float(value)
+            self.positionChanged.emit(self.position)
 
     def _on_duration(self, _name, value):
         if value is not None:
@@ -204,14 +205,19 @@ class PlayerController(QObject):
         self.subtitle_tracks = [dict(t) for t in DEMO_TRACKS["subtitle"]] if demo else [
             {"id": 0, "title": "Off", "language": "", "external": False, "selected": True}]
         path = str(media.get("path") or "")
-        if self.is_real and path and not path.startswith("demo://"):
-            try:  # pragma: no cover
-                self.mpv.pause = not autoplay
-                self.mpv.play(path)
-                if start_at:
-                    self.mpv.seek(start_at, reference="absolute")
-            except Exception as exc:
-                self.error.emit(str(exc))
+        if self.is_real:
+            if path and not path.startswith("demo://"):
+                try:  # pragma: no cover
+                    self.mpv.start = str(float(start_at)) if start_at else "none"
+                    self.mpv.pause = not autoplay
+                    self.mpv.loadfile(path, "replace")
+                except Exception as exc:
+                    self.error.emit(str(exc))
+            else:
+                try:  # pragma: no cover
+                    self.mpv.command("stop")
+                except Exception:
+                    pass
         if path.startswith("demo://"):
             try:
                 from ..services.thumbnails import demo_chapter_marks
@@ -510,7 +516,8 @@ class PlayerController(QObject):
     def _tick(self) -> None:
         if self.paused:
             return
-        if not self.is_real:
+        path = str(self.media.get("path") or "")
+        if not self.is_real or not path or path.startswith("demo://"):
             self.position += 0.1 * self.speed
             if self.duration and self.position >= self.duration:
                 self.position = self.duration

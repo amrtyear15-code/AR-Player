@@ -78,6 +78,43 @@ class IconButton(QPushButton):
             painter.end()
 
 
+class SwitchToggle(QPushButton):
+    """Compact ON/OFF pill toggle illuminated with the active accent color."""
+
+    def __init__(self, label: str = "", checked: bool = False,
+                 parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._label = label
+        self.setCheckable(True)
+        self.setChecked(bool(checked))
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setFixedSize(46, 22)
+        self.toggled.connect(lambda _v: self.update())
+
+    def paintEvent(self, event) -> None:
+        t = theme()
+        on = self.isChecked()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width(), self.height()
+        p.setPen(QColor(t.accent if on else t.border))
+        p.setBrush(QColor(t.accent if on else t.elevated))
+        p.drawRoundedRect(0.5, 0.5, w - 1, h - 1, h / 2, h / 2)
+        font = p.font()
+        font.setPixelSize(9)
+        font.setWeight(QFont.Weight.Bold)
+        p.setFont(font)
+        p.setPen(QColor(t.on_accent if on else t.muted))
+        text_rect = (4, 0, w - 22, h) if on else (18, 0, w - 22, h)
+        p.drawText(*text_rect, Qt.AlignmentFlag.AlignCenter, "ON" if on else "OFF")
+        knob_x = w - 18 if on else 4
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(t.on_accent if on else t.text))
+        p.drawEllipse(knob_x, 4, 14, 14)
+        p.end()
+
+
 class PillButton(QPushButton):
     def __init__(self, text: str, icon: str = "", parent: QWidget | None = None) -> None:
         super().__init__(text, parent)

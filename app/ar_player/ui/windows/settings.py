@@ -23,7 +23,8 @@ from ...i18n import LANGUAGES, set_language, tr, translator
 from ...services import thumbnails
 from ...ui.theme import theme
 from ..theme.icons import IconFactory, emblem_pixmap
-from ..widgets.common import Divider, IconButton
+from ..widgets.common import Divider, IconButton, SwitchToggle
+from ..widgets.equalizer import EqualizerWidget
 from .dialogs import AddStreamDialog, ConfirmDialog, DragBar, FramedDialog
 
 CATEGORIES = [
@@ -248,11 +249,19 @@ class SettingsWindow(QDialog):
             if label not in bucket:
                 bucket.append(label)
 
-    def _check(self, key: str, label: str, default: bool = False) -> QCheckBox:
-        box = QCheckBox(label)
-        box.setChecked(self.hub.settings.get_bool(key, default))
-        box.toggled.connect(lambda value, k=key: self._save(k, int(value)))
-        return box
+    def _check(self, key: str, label: str, default: bool = False) -> QWidget:
+        holder = QWidget()
+        row = QHBoxLayout(holder)
+        row.setContentsMargins(0, 2, 0, 2)
+        row.setSpacing(10)
+        switch = SwitchToggle(label, self.hub.settings.get_bool(key, default))
+        switch.toggled.connect(lambda value, k=key: self._save(k, int(value)))
+        row.addWidget(switch)
+        text = QLabel(label)
+        text.setObjectName("Muted")
+        text.setWordWrap(True)
+        row.addWidget(text, 1)
+        return holder
 
     def _combo(self, key: str, options: list[str], default: str = "",
                labels: list[str] | None = None) -> QComboBox:
@@ -724,9 +733,12 @@ class SettingsWindow(QDialog):
         form2.addRow("Night mode", self._check("night_mode", "Dialogue-safe compression"))
         form2.addRow("Noise reduction", self._check("noise_reduction", "afftdn speech filter"))
         form2.addRow("Spatial audio", self._check("spatial", "Stereo widening"))
-        outer2.addWidget(self._hint("The 10-band equalizer lives in the right sidebar Studio tab. "
-                                    "Volume boosts up to 200% with the tapered cone slider."))
+        outer2.addWidget(self._hint("Volume boosts up to 200% with the tapered cone slider."))
         self._add(layout, box2)
+        eq_box, eq_layout = self._panel("Equalizer preview")
+        self.eq_preview = EqualizerWidget()
+        eq_layout.addWidget(self.eq_preview)
+        self._add(layout, eq_box)
         self._register("audio", "output", "device", "exclusive", "volume", "loudness",
                        "night", "noise", "spatial", "equalizer")
 

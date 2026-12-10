@@ -20,17 +20,17 @@ AUDIO_EXTENSIONS = {
 }
 SUBTITLE_EXTENSIONS = {".srt", ".ass", ".ssa", ".vtt", ".sub", ".smi"}
 
-# Nine curated accents from the Figma system.
+# Nine curated accents from the modern VLC Redesign system.
 ACCENTS: dict[str, str] = {
-    "Amber Orange": "#E88318",
-    "Coral Red": "#E84D38",
-    "Warm Gold": "#D4A82A",
-    "Emerald Green": "#22B136",
-    "Cyan Blue": "#1AA8D8",
-    "Royal Blue": "#1D5CE6",
-    "Electric Purple": "#8A3FFC",
-    "Magenta Pink": "#E63E9C",
-    "Neutral Silver": "#9E9E9E",
+    "Amber Orange": "#E8831A",
+    "Coral": "#E0523C",
+    "Gold": "#D4A72C",
+    "Green": "#22B14C",
+    "Cyan": "#1CA3DE",
+    "Royal Blue": "#2563EB",
+    "Purple": "#8B3DFF",
+    "Pink": "#EC4899",
+    "Monochrome Silver": "#9CA3AF",
 }
 DEFAULT_ACCENT = "Amber Orange"
 

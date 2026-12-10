@@ -114,9 +114,28 @@ class RightSidebar(QWidget):
         root.addWidget(header)
 
         self.tab_bar = QWidget()
-        tab_layout = QHBoxLayout(self.tab_bar)
-        tab_layout.setContentsMargins(10, 0, 10, 6)
-        tab_layout.setSpacing(3)
+        tab_outer = QVBoxLayout(self.tab_bar)
+        tab_outer.setContentsMargins(10, 0, 10, 6)
+        tab_outer.setSpacing(6)
+
+        # Primary segmented switcher: Queue | Media Studio
+        seg_row = QHBoxLayout()
+        seg_row.setSpacing(4)
+        self.mode_buttons: list[QPushButton] = []
+        for idx, (icon, label) in enumerate((("queue", "Queue"), ("audio_studio", "Media Studio"))):
+            btn = QPushButton(label)
+            btn.setCheckable(True)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setIcon(IconFactory.icon(icon, 14, theme().muted, theme().accent))
+            btn.setStyleSheet("padding:6px 10px; font-size:11px; font-weight:700;")
+            btn.clicked.connect(lambda checked=False, m=idx: self._set_mode(m))
+            self.mode_buttons.append(btn)
+            seg_row.addWidget(btn, 1)
+        tab_outer.addLayout(seg_row)
+
+        # Secondary sub-tab bar (Queue | Bookmarks | Chapters  OR  Playback | Video | Audio | Subtitles + Defaults)
+        sub_row = QHBoxLayout()
+        sub_row.setSpacing(3)
         self.tab_buttons: list[QPushButton] = []
         for index, (icon, label) in enumerate((("queue", "Queue"), ("chapters", "Chapters"),
                                                ("subtitles_studio", "Subtitles"),
@@ -124,11 +143,19 @@ class RightSidebar(QWidget):
             button = QPushButton(label)
             button.setCheckable(True)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setIcon(IconFactory.icon(icon, 14, theme().muted, theme().accent))
-            button.setStyleSheet("text-align:left; padding:7px 8px; font-size:11px; font-weight:600;")
+            button.setIcon(IconFactory.icon(icon, 13, theme().muted, theme().accent))
+            button.setStyleSheet("text-align:left; padding:5px 7px; font-size:11px; font-weight:600;")
             button.clicked.connect(lambda checked=False, i=index: self.set_tab(i))
             self.tab_buttons.append(button)
-            tab_layout.addWidget(button)
+            sub_row.addWidget(button)
+        self.defaults_btn = QPushButton("Defaults")
+        self.defaults_btn.setProperty("variant", "ghost")
+        self.defaults_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.defaults_btn.setStyleSheet("padding:4px 6px; font-size:10px; font-weight:600;")
+        self.defaults_btn.setToolTip("Reset studio adjustments to defaults")
+        self.defaults_btn.clicked.connect(self._reset_studio_defaults)
+        sub_row.addWidget(self.defaults_btn)
+        tab_outer.addLayout(sub_row)
         root.addWidget(self.tab_bar)
         root.addWidget(Divider())
 
@@ -420,8 +447,12 @@ class RightSidebar(QWidget):
     # Subtitles studio
     def _build_subtitles_tab(self) -> QWidget:
         page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(12, 10, 12, 10)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(12, 10, 12, 14)
         layout.setSpacing(8)
         batch = QFrame()
         batch.setObjectName("Card")
@@ -444,24 +475,43 @@ class RightSidebar(QWidget):
         layout.addWidget(batch)
 
         row = QHBoxLayout()
+        row.setSpacing(8)
         row.addWidget(QLabel("Active track"))
         self.subtitle_combo = QComboBox()
+        self.subtitle_combo.setMinimumHeight(30)
+        self.subtitle_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.subtitle_combo.setMinimumContentsLength(8)
         self.subtitle_combo.currentIndexChanged.connect(self._subtitle_track_changed)
         row.addWidget(self.subtitle_combo, 1)
         layout.addLayout(row)
         self.secondary_check = QCheckBox("Second subtitle track")
+        self.secondary_check.setMinimumHeight(22)
         self.secondary_check.toggled.connect(self.controller.set_secondary_subtitle)
         layout.addWidget(self.secondary_check)
 
         delay_row = QHBoxLayout()
-        delay_row.addWidget(QLabel("Delay"))
-        for amount in (-500, -50, 50, 500):
-            button = QPushButton(f"{amount:+d} ms")
+        delay_row.setContentsMargins(0, 0, 0, 0)
+        delay_row.setSpacing(4)
+        delay_title = QLabel("Delay")
+        delay_title.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
+        delay_row.addWidget(delay_title)
+        for label, amount in (("-10s", -10000), ("0s", 0), ("+10s", 10000), ("-50ms", -50), ("+50ms", 50)):
+            button = QPushButton(label)
             button.setProperty("variant", "pill")
-            button.clicked.connect(lambda checked=False, a=amount: self._nudge_delay(a))
+            button.setMinimumWidth(0)
+            button.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
+            button.setStyleSheet(
+                'QPushButton[variant="pill"] { padding: 3px 5px; font-size: 10px; font-weight: 600; }'
+            )
+            if amount == 0:
+                button.clicked.connect(lambda checked=False: self._reset_sub_delay())
+            else:
+                button.clicked.connect(lambda checked=False, a=amount: self._nudge_delay(a))
             delay_row.addWidget(button)
         self.delay_label = QLabel("+0 ms")
         self.delay_label.setObjectName("Accent")
+        self.delay_label.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Preferred)
         delay_row.addWidget(self.delay_label)
         delay_row.addStretch(1)
         layout.addLayout(delay_row)
@@ -470,6 +520,7 @@ class RightSidebar(QWidget):
         self.timeline.seekRequested.connect(self.seekRequested)
         layout.addWidget(self.timeline)
         load_row = QHBoxLayout()
+        load_row.setSpacing(6)
         load_button = QPushButton("  Load subtitle…")
         load_button.setProperty("variant", "outline")
         load_button.setIcon(IconFactory.icon("folder", 13, theme().text, theme().accent))
@@ -481,69 +532,123 @@ class RightSidebar(QWidget):
         load_row.addWidget(save_shifted)
         layout.addLayout(load_row)
 
+        def _prep_combo(combo: QComboBox) -> QComboBox:
+            combo.setMinimumHeight(30)
+            combo.setSizeAdjustPolicy(
+                QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            combo.setMinimumContentsLength(6)
+            return combo
+
         typography = AccordionCard("Typography & presets", "Per-show styles", True)
         font_row = QHBoxLayout()
+        font_row.setSpacing(8)
         font_row.addWidget(QLabel("Font"))
-        self.font_combo = QComboBox()
+        self.font_combo = _prep_combo(QComboBox())
         self.font_combo.addItems(["Inter", "Noto Sans", "Noto Sans Arabic", "DejaVu Sans", "Source Sans 3"])
         font_row.addWidget(self.font_combo, 1)
         typography.add_layout(font_row)
         size_row = QHBoxLayout()
-        self.size_mode = QComboBox()
+        size_row.setSpacing(8)
+        self.size_mode = _prep_combo(QComboBox())
         self.size_mode.addItems(["Relative", "Exact px"])
         size_row.addWidget(self.size_mode)
         self.size_spin = QSpinBox()
+        self.size_spin.setMinimumHeight(30)
         self.size_spin.setRange(40, 240)
         self.size_spin.setValue(100)
-        self.size_spin.setSuffix(" %" )
+        self.size_spin.setSuffix(" %")
         size_row.addWidget(self.size_spin, 1)
         typography.add_layout(size_row)
         outline_row = QHBoxLayout()
+        outline_row.setSpacing(8)
         outline_row.addWidget(QLabel("Outline"))
         self.outline_slider = QSlider(Qt.Orientation.Horizontal)
+        self.outline_slider.setMinimumHeight(22)
         self.outline_slider.setRange(0, 8)
         self.outline_slider.setValue(2)
         outline_row.addWidget(self.outline_slider, 1)
         typography.add_layout(outline_row)
         pos_row = QHBoxLayout()
+        pos_row.setSpacing(8)
         pos_row.addWidget(QLabel("Vertical position"))
         self.position_slider = QSlider(Qt.Orientation.Horizontal)
+        self.position_slider.setMinimumHeight(22)
         self.position_slider.setRange(50, 100)
         self.position_slider.setValue(94)
         pos_row.addWidget(self.position_slider, 1)
         typography.add_layout(pos_row)
         self.override_ass = QCheckBox("Override embedded ASS styles")
+        self.override_ass.setMinimumHeight(22)
         typography.add_widget(self.override_ass)
         match_row = QHBoxLayout()
+        match_row.setSpacing(8)
         match_row.addWidget(QLabel("Auto-match"))
-        self.match_combo = QComboBox()
+        self.match_combo = _prep_combo(QComboBox())
         self.match_combo.addItems(["Off", "Any title", "Contains title",
                                    "Title with extra characters", "Exact title match"])
         match_row.addWidget(self.match_combo, 1)
         typography.add_layout(match_row)
         encoding_row = QHBoxLayout()
+        encoding_row.setSpacing(8)
         encoding_row.addWidget(QLabel("Encoding"))
-        self.encoding_combo = QComboBox()
+        self.encoding_combo = _prep_combo(QComboBox())
         self.encoding_combo.addItems(["auto", "utf-8", "cp1256", "cp1252", "iso-8859-1"])
         encoding_row.addWidget(self.encoding_combo, 1)
         typography.add_layout(encoding_row)
+        colors_row = QHBoxLayout()
+        colors_row.setSpacing(8)
+        colors_row.addWidget(QLabel("Text / Outline"))
+        self.sub_text_color = QLineEdit("#FFFFFF")
+        self.sub_text_color.setFixedWidth(78)
+        self.sub_text_color.setMinimumHeight(28)
+        colors_row.addWidget(self.sub_text_color)
+        self.sub_outline_color = QLineEdit("#000000")
+        self.sub_outline_color.setFixedWidth(78)
+        self.sub_outline_color.setMinimumHeight(28)
+        colors_row.addWidget(self.sub_outline_color)
+        colors_row.addStretch(1)
+        typography.add_layout(colors_row)
+        bg_row = QHBoxLayout()
+        bg_row.setSpacing(8)
+        bg_row.addWidget(QLabel("Background opacity"))
+        self.bg_opacity_slider = QSlider(Qt.Orientation.Horizontal)
+        self.bg_opacity_slider.setMinimumHeight(22)
+        self.bg_opacity_slider.setRange(0, 100)
+        self.bg_opacity_slider.setValue(0)
+        bg_row.addWidget(self.bg_opacity_slider, 1)
+        typography.add_layout(bg_row)
         preset_row = QHBoxLayout()
-        self.preset_combo = QComboBox()
+        preset_row.setSpacing(8)
+        self.preset_combo = _prep_combo(QComboBox())
         self.preset_combo.addItems(["Default Preset", "Anime", "+ New Preset"])
         preset_row.addWidget(self.preset_combo, 1)
         save_preset = QPushButton("Save preset")
         save_preset.setProperty("variant", "outline")
+        save_preset.setMinimumHeight(30)
+        save_preset.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         save_preset.clicked.connect(lambda: self.statusMessage.emit("Subtitle preset saved for this show.", ""))
         preset_row.addWidget(save_preset)
         typography.add_layout(preset_row)
         layout.addWidget(typography)
         layout.addStretch(1)
+        scroll.setWidget(body)
+        outer = QVBoxLayout(page)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(scroll)
         return page
 
     def _subtitle_track_changed(self, index: int) -> None:
         tracks = self.controller.subtitle_tracks
         if 0 <= index < len(tracks):
             self.controller.set_subtitle_track(int(tracks[index].get("id") or 0))
+
+    def _reset_sub_delay(self) -> None:
+        self._offset_ms = 0
+        self.delay_label.setText("+0 ms")
+        self.controller.set_subtitle_delay(0.0)
+        if self._cues:
+            self.timeline.set_offset(0)
+        self.statusMessage.emit("Subtitle delay reset", "J")
 
     def _nudge_delay(self, amount: int) -> None:
         self._offset_ms += amount
@@ -558,12 +663,7 @@ class RightSidebar(QWidget):
         self.delay_label.setText(f"{ms:+d} ms")
         self.controller.set_subtitle_delay(ms / 1000.0)
 
-    def _load_subtitle(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(
-            self, "Open subtitle", str(Path.home()),
-            "Subtitles (*.srt *.ass *.ssa *.vtt);;All files (*)")
-        if not path:
-            return
+    def load_subtitle_file(self, path: str) -> None:
         try:
             self._cues = load_subtitle(path, self.encoding_combo.currentText())
             self._subtitle_path = path
@@ -571,6 +671,14 @@ class RightSidebar(QWidget):
             self.statusMessage.emit(f"Loaded {len(self._cues)} subtitle cues.", "")
         except Exception as exc:
             self.statusMessage.emit(f"Could not read subtitle: {exc}", "")
+
+    def _load_subtitle(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Open subtitle", str(Path.home()),
+            "Subtitles (*.srt *.ass *.ssa *.vtt);;All files (*)")
+        if not path:
+            return
+        self.load_subtitle_file(path)
 
     def _save_shifted(self) -> None:
         if not self._cues:
@@ -863,17 +971,38 @@ class RightSidebar(QWidget):
         self.statusMessage.emit("Recording started (Alt+C to stop).", "Alt+C")
 
     # ------------------------------------------------------------------
+    def _set_mode(self, mode: int) -> None:
+        self.set_tab(0 if mode == 0 else 3)
+
+    def _reset_studio_defaults(self) -> None:
+        self._reset_picture()
+        self._reset_sub_delay()
+        self.speed_slider.setValue(100)
+        self.controller.set_speed(1.0)
+        self.controller.set_audio_delay(0.0)
+        self.audio_delay_label.setText("0 ms")
+        self.statusMessage.emit("Studio settings reset to defaults", "")
+
     def set_tab(self, index: int) -> None:
         self.stack.setCurrentIndex(index)
+        mode = 0 if index in (0, 1) else 1
+        for m, btn in enumerate(self.mode_buttons):
+            btn.setChecked(m == mode)
+            color = theme().accent if m == mode else theme().muted
+            btn.setStyleSheet(
+                f"padding:6px 10px; font-size:11px; font-weight:700;"
+                f"color:{color}; background:{theme().accent_ghost if m == mode else theme().elevated};"
+                f"border:1px solid {theme().accent if m == mode else theme().border}; border-radius:5px;"
+            )
         for i, button in enumerate(self.tab_buttons):
             button.setChecked(i == index)
             color = theme().accent if i == index else theme().muted
             button.setStyleSheet(
-                f"text-align:left; padding:7px 8px; font-size:11px; font-weight:600;"
+                f"text-align:left; padding:5px 7px; font-size:11px; font-weight:600;"
                 f"color:{color}; background:{theme().accent_ghost if i == index else 'transparent'};"
                 "border-radius:4px;")
             icon = ("queue", "chapters", "subtitles_studio", "audio_studio")[i]
-            button.setIcon(IconFactory.icon(icon, 14, color, theme().accent))
+            button.setIcon(IconFactory.icon(icon, 13, color, theme().accent))
 
     def set_media(self, media: dict) -> None:
         self._media = dict(media or {})

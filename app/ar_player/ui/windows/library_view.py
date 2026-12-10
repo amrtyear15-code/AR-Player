@@ -1,8 +1,10 @@
 """Full-window dual-mode library with docked mini-player and 16 sort orders."""
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QRect, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QDragEnterEvent, QDropEvent
+from pathlib import Path
+
+from PyQt6.QtCore import QPoint, QRect, Qt, QTimer, QUrl, pyqtSignal
+from PyQt6.QtGui import QDesktopServices, QDragEnterEvent, QDropEvent
 from PyQt6.QtWidgets import (QButtonGroup, QGridLayout, QHBoxLayout, QLabel,
                              QLineEdit, QMenu, QPushButton, QScrollArea,
                              QSizePolicy, QVBoxLayout, QWidget)
@@ -23,6 +25,8 @@ class LibraryPage(QWidget):
     settingsRequested = pyqtSignal()
     queueChanged = pyqtSignal()
     openDrawer = pyqtSignal()
+    addRequested = pyqtSignal(str)
+    actionRequested = pyqtSignal(str, dict)
 
     def __init__(self, hub: RepositoryHub, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -88,6 +92,9 @@ class LibraryPage(QWidget):
         self.filter_button = IconButton("filter", 15, "Filters", checkable=True)
         self.filter_button.clicked.connect(self._show_filter_menu)
         nav_row.addWidget(self.filter_button)
+        self.add_button = IconButton("plus", 15, "Add Media / Stream / Playlist")
+        self.add_button.clicked.connect(lambda: self.addRequested.emit(self.kind))
+        nav_row.addWidget(self.add_button)
         top_layout.addLayout(nav_row)
 
         title_row = QHBoxLayout()
@@ -278,7 +285,15 @@ class LibraryPage(QWidget):
             widget = item.widget()
             if widget is not None:
                 widget.deleteLater()
-        for name in ("All", "Unwatched", "Watched", "Series", "Movies"):
+        if self.kind == "music":
+            chips = ("All", "Songs", "Albums", "Podcasts", "Radio", "Genres")
+        elif self.kind == "network":
+            chips = ("All", "+ Add Network Stream")
+        elif self.kind == "playlists":
+            chips = ("All", "+ Create playlist")
+        else:
+            chips = ("All", "Unwatched", "Watched", "Series", "Movies")
+        for name in chips:
             chip = QPushButton(name)
             chip.setProperty("variant", "pill")
             chip.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -287,7 +302,10 @@ class LibraryPage(QWidget):
                     f"background:{theme().accent_ghost}; color:{theme().accent};"
                     f"border:1px solid {theme().accent}; border-radius:4px;"
                     "padding:3px 9px; font-size:11px; font-weight:700;")
-            chip.clicked.connect(lambda checked=False, n=name: self._set_filter(n))
+            if name.startswith("+ "):
+                chip.clicked.connect(lambda checked=False: self.addRequested.emit(self.kind))
+            else:
+                chip.clicked.connect(lambda checked=False, n=name: self._set_filter(n))
             self.chips_layout.addWidget(chip)
 
     def _breadcrumb(self, part: str) -> None:
@@ -359,18 +377,50 @@ class LibraryPage(QWidget):
     def _row_menu(self, row: dict, position) -> None:
         menu = QMenu(self)
         play = menu.addAction("Play")
-        queue = menu.addAction("Add to Queue")
-        bookmark = menu.addAction("Add Bookmark")
+        watched = menu.addAction("Unmark as Watched" if row.get("watched") else "Mark as Watched")
+        fav = menu.addAction("Favorite")
         menu.addSeparator()
-        details = menu.addAction("Properties")
-        menu.addAction("Show in Folder").setEnabled(False)
+        stream = menu.addAction("Stream")
+        convert = menu.addAction("Convert")
+        menu.addSeparator()
+        queue = menu.addAction("Add to Queue")
+        pl_menu = menu.addMenu("Add to Playlist")
+        pl_actions = {}
+        for tab in self.hub.playlists.tabs():
+            act = pl_menu.addAction(str(tab["name"]))
+            pl_actions[act] = int(tab["id"])
+        menu.addSeparator()
+        show_folder = menu.addAction("Show in File Explorer")
+        path = str(row.get("path") or "")
+        show_folder.setEnabled(bool(path and not path.startswith("demo://") and Path(path).exists()))
+        add_sub = menu.addAction("Add Subtitle Tracks")
+        add_aud = menu.addAction("Add Audio Tracks")
+        menu.addSeparator()
+        details = menu.addAction("Properties && Metadata")
         chosen = menu.exec(position)
+        media_id = int(row.get("id") or 0)
         if chosen is play:
             self.playMedia.emit(row)
+        elif chosen is watched and media_id:
+            new_val = 0 if row.get("watched") else 1
+            self.hub.db.execute("UPDATE watch_history SET watched=? WHERE media_id=?", (new_val, media_id))
+            self.refresh()
+        elif chosen is fav:
+            self._toggle_bookmark(row)
+        elif chosen is stream:
+            self.actionRequested.emit("open_network", row)
+        elif chosen is convert:
+            self.actionRequested.emit("convert", row)
         elif chosen is queue:
             self._queue_row(row)
-        elif chosen is bookmark:
-            self._toggle_bookmark(row)
+        elif chosen in pl_actions and media_id:
+            self.hub.playlists.add_item(pl_actions[chosen], media_id)
+        elif chosen is show_folder and path:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(path).parent)))
+        elif chosen is add_sub:
+            self.actionRequested.emit("subtitles", row)
+        elif chosen is add_aud:
+            self.actionRequested.emit("audio", row)
         elif chosen is details:
             from ..windows.dialogs import MediaPropertiesDialog
             MediaPropertiesDialog(row, self).exec()
@@ -381,10 +431,9 @@ class LibraryPage(QWidget):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self.mini.move(self.width() - self.mini.width() - 22,
-                       self.height() - self.mini.height() - 18)
+                       max(18, self.height() - self.mini.height() - 108))
         if self.view_mode == "grid" and self.width() > 0:
             self._resize_timer.start(80)
-        super().resizeEvent(event)
 
     def _relayout(self) -> None:
         width = max(660, self.scroll.viewport().width() - 48)

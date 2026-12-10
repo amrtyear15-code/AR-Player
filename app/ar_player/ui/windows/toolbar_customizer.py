@@ -21,33 +21,41 @@ from ..theme.icons import IconFactory
 from .bottom_bar import DEFAULT_BOTTOM_ORDER, DEFAULT_TOP_ORDER
 
 ALL_ITEMS: list[tuple[str, str, str]] = [
-    ("drawer", "Left Sidebar", "sidebar_left"),
-    ("open", "Open File", "folder"),
-    ("play", "Play / Pause", "play"),
-    ("stop", "Stop", "stop"),
-    ("prev", "Previous", "prev"),
-    ("next", "Next", "next"),
-    ("seek_back", "Back 10s", "skip_back"),
+    # Row 1 (9)
+    ("spacer", "Spacer", "grip"),
+    ("separator", "Divider", "grip"),
+    ("speed", "Playback Speed", "gauge"),
     ("seek_fwd", "Forward 10s", "skip_forward"),
-    ("frame_back", "Prev Frame", "frame_back"),
-    ("frame_fwd", "Next Frame", "frame_forward"),
-    ("mute", "Mute", "volume"),
-    ("volume_cone", "Volume Meter", "volume"),
-    ("seekbar", "Seek Bar", "sliders"),
-    ("time", "Timecode", "clock"),
-    ("speed", "Speed", "gauge"),
-    ("ab_loop", "A-B Loop", "ab_loop"),
-    ("bookmark", "Bookmark", "bookmark"),
-    ("screenshot", "Screenshot", "screenshot"),
-    ("subtitles", "Subtitles", "subtitles"),
-    ("audio", "Audio Track", "audio"),
-    ("pip", "Mini-Player", "pip"),
-    ("fullscreen", "Fullscreen", "fullscreen"),
-    ("playlist", "Playlist", "playlists"),
-    ("settings", "Preferences", "settings"),
+    ("seek_back", "Backward 10s", "skip_back"),
+    ("seek_fwd15", "Forward 15s", "skip_forward"),
+    ("seek_back15", "Backward 15s", "skip_back"),
+    ("stop", "Stop", "stop"),
+    ("repeat", "Repeat", "repeat"),
+    # Row 2 (9)
+    ("shuffle", "Shuffle", "shuffle"),
+    ("record", "Record", "record"),
+    ("screenshot", "Snapshot", "screenshot"),
+    ("pip", "Picture in Picture", "pip"),
+    ("hdr", "HDR", "hdr"),
+    ("zoom", "Zoom", "zoom"),
     ("sidebar", "Right Sidebar", "sidebar_right"),
-    ("separator", "Divider Line", "grip"),
-    ("spacer", "Flexible Space", "grip"),
+    ("quit", "Quit", "power"),
+    ("settings", "Settings", "settings"),
+    # Row 3 (9)
+    ("home", "Go Home", "home"),
+    ("thumbnail", "Thumbnail", "camera"),
+    ("media_title", "File Name", "videos"),
+    ("artist_name", "Artist Name", "user"),
+    ("folder_name", "Folder Name", "folder"),
+    ("playlist_name", "Playlist Name", "playlists"),
+    ("properties", "Properties", "info"),
+    ("replay", "Replay", "repeat"),
+    ("chapters", "Chapters", "chapters"),
+    # Row 4 (4)
+    ("favorite", "Favorite", "star"),
+    ("bookmark", "Bookmark", "bookmark"),
+    ("bookmarks", "Bookmarks", "bookmark_solid"),
+    ("playlist", "Playlists", "playlists"),
 ]
 
 
@@ -59,7 +67,7 @@ class _PaletteTile(QFrame):
         self.item_id = item_id
         self.label_text = label
         self.icon_name = icon_name
-        self.setFixedSize(112, 74)
+        self.setFixedSize(96, 72)
         self.setCursor(Qt.CursorShape.OpenHandCursor)
         self._drag_start: QPoint | None = None
 
@@ -89,7 +97,7 @@ class _PaletteTile(QFrame):
         self.setStyleSheet(
             f"_PaletteTile {{"
             f"  background: {t.elevated};"
-            f"  border: 1px solid {t.border};"
+            f"  border: 1px dashed rgba(255, 255, 255, 0.22);"
             f"  border-radius: 8px;"
             f"}}"
             f"_PaletteTile:hover {{"
@@ -152,6 +160,8 @@ class ToolbarCustomizer(QWidget):
     """Floating palette dialog for dragging controls onto/off top & bottom rows."""
 
     closed = pyqtSignal()
+    finished = pyqtSignal()
+    saved = pyqtSignal(str)
     seekbarStyleChanged = pyqtSignal(int, int)
 
     def __init__(
@@ -166,6 +176,11 @@ class ToolbarCustomizer(QWidget):
         self.hub = hub
         self.bottom_bar = bottom_bar
         self.top_bar = top_bar
+        self._modified = False
+        st = QSettings("ARPlayer", "Toolbar")
+        self._initial_top = list(st.value("top_order", list(DEFAULT_TOP_ORDER)) or DEFAULT_TOP_ORDER)
+        self._initial_bottom = list(st.value("bottom_order", list(DEFAULT_BOTTOM_ORDER)) or DEFAULT_BOTTOM_ORDER)
+        self._initial_flip = bool(st.value("flip_rows", False, type=bool))
         self.setWindowFlags(
             Qt.WindowType.Tool
             | Qt.WindowType.FramelessWindowHint
@@ -173,21 +188,23 @@ class ToolbarCustomizer(QWidget):
         )
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setAcceptDrops(True)
-        self.setFixedSize(650, 515)
+        self.setFixedSize(960, 500)
         self._win_drag_pos: QPoint | None = None
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(18, 14, 18, 14)
+        root.setContentsMargins(20, 16, 20, 16)
         root.setSpacing(10)
 
-        header = QHBoxLayout()
-        title = QLabel("Customize Toolbar")
-        title.setStyleSheet("font-size: 15px; font-weight: 700;")
+        header = QVBoxLayout()
+        header.setSpacing(2)
+        title = QLabel("Customize Player")
+        title.setStyleSheet("font-size: 16px; font-weight: 700;")
         header.addWidget(title)
-        header.addStretch(1)
 
-        hint = QLabel("Drag items into the Top or Bottom row below, or drag off to remove")
-        hint.setStyleSheet("font-size: 11px; opacity: 0.72;")
+        hint = QLabel("Drag items around and out of the box below to re-order them. "
+                      "Drag items into the box to remove them from the player.")
+        hint.setStyleSheet("font-size: 12px; opacity: 0.72;")
+        hint.setWordWrap(True)
         header.addWidget(hint)
         root.addLayout(header)
 
@@ -200,10 +217,10 @@ class ToolbarCustomizer(QWidget):
         grid_host.setStyleSheet("background: transparent;")
         grid = QGridLayout(grid_host)
         grid.setContentsMargins(2, 4, 2, 4)
-        grid.setSpacing(10)
+        grid.setSpacing(8)
 
         self._tiles: list[_PaletteTile] = []
-        cols = 5
+        cols = 9
         for idx, (item_id, label, icon_name) in enumerate(ALL_ITEMS):
             tile = _PaletteTile(item_id, label, icon_name)
             self._tiles.append(tile)
@@ -269,6 +286,11 @@ class ToolbarCustomizer(QWidget):
 
         # Footer buttons
         footer = QHBoxLayout()
+        self.cancel_btn = QPushButton("Cancel")
+        self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.cancel_btn.clicked.connect(self.cancel)
+        footer.addWidget(self.cancel_btn)
+
         self.reset_btn = QPushButton("Restore Defaults")
         self.reset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.reset_btn.clicked.connect(self._restore_defaults)
@@ -281,12 +303,14 @@ class ToolbarCustomizer(QWidget):
 
         footer.addStretch(1)
 
-        self.done_btn = QPushButton("Done")
+        self.done_btn = QPushButton("Save")
         self.done_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.done_btn.clicked.connect(self.finish)
         footer.addWidget(self.done_btn)
         root.addLayout(footer)
 
+        if self.bottom_bar is not None and hasattr(self.bottom_bar, "set_customize_mode"):
+            self.bottom_bar.set_customize_mode(True)
         self.refresh()
 
     def _on_flip_toggled(self, checked: bool) -> None:
@@ -320,16 +344,20 @@ class ToolbarCustomizer(QWidget):
         )
         self.done_btn.setStyleSheet(
             f"QPushButton {{"
-            f"  background: {t.accent};"
-            f"  color: {t.on_accent};"
-            f"  border: none;"
+            f"  background: {t.accent if self._modified else t.elevated};"
+            f"  color: {t.on_accent if self._modified else t.text};"
+            f"  border: 1px solid {t.accent if self._modified else t.border};"
             f"  border-radius: 6px;"
-            f"  padding: 6px 20px;"
+            f"  padding: 6px 22px;"
             f"  font-weight: 700;"
             f"}}"
         )
         for tile in self._tiles:
             tile.refresh()
+
+    def _mark_modified(self) -> None:
+        self._modified = True
+        self.refresh()
 
     def _restore_defaults(self) -> None:
         settings = QSettings("ARPlayer", "Toolbar")
@@ -353,6 +381,18 @@ class ToolbarCustomizer(QWidget):
             self.bottom_bar.reload_custom_layout()
             self.bottom_bar.set_customize_mode(True)
 
+    def cancel(self) -> None:
+        settings = QSettings("ARPlayer", "Toolbar")
+        settings.setValue("top_order", self._initial_top)
+        settings.setValue("bottom_order", self._initial_bottom)
+        settings.setValue("flip_rows", self._initial_flip)
+        if self.bottom_bar is not None:
+            self.bottom_bar.reload_custom_layout()
+            self.bottom_bar.set_customize_mode(False)
+        self.finished.emit()
+        self.closed.emit()
+        self.close()
+
     def finish(self) -> None:
         settings = QSettings("ARPlayer", "Toolbar")
         settings.setValue("seekbar_thickness", self.sb_height.value())
@@ -360,6 +400,8 @@ class ToolbarCustomizer(QWidget):
         settings.setValue("flip_rows", self.flip_chk.isChecked())
         if self.bottom_bar is not None:
             self.bottom_bar.set_customize_mode(False)
+        self.saved.emit("saved")
+        self.finished.emit()
         self.closed.emit()
         self.close()
 
@@ -377,6 +419,7 @@ class ToolbarCustomizer(QWidget):
                 self.bottom_bar._save_layout()
                 self.bottom_bar._rebuild_rows()
                 self.bottom_bar.set_customize_mode(True)
+            self._mark_modified()
             event.acceptProposedAction()
             return
         super().dropEvent(event)

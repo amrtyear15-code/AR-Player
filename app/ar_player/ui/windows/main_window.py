@@ -10,10 +10,11 @@ from pathlib import Path
 from PyQt6.QtCore import (QEvent, QObject, QPoint, QProcess, QRect, QRectF, QRunnable,
                           QSize, Qt, QThreadPool, QTimer, pyqtSignal)
 from PyQt6.QtGui import QAction, QColor, QGuiApplication, QIcon, QKeySequence
-from PyQt6.QtWidgets import (QAbstractSpinBox, QApplication, QComboBox, QDialog,
-                             QFileDialog, QGridLayout, QHBoxLayout, QLabel,
-                             QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton,
-                             QStackedWidget, QTextEdit, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QAbstractScrollArea, QAbstractSpinBox, QApplication,
+                             QComboBox, QDialog, QFileDialog, QGridLayout,
+                             QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu,
+                             QMessageBox, QPushButton, QSlider, QStackedWidget,
+                             QTextEdit, QVBoxLayout, QWidget)
 
 from ...constants import (APP_NAME, APP_VERSION, AUDIO_EXTENSIONS, SUBTITLE_EXTENSIONS,
                           VIDEO_EXTENSIONS, ffmpeg_available, install_hint,
@@ -391,6 +392,7 @@ class MainWindow(QMainWindow):
         self.nav.profileClicked.connect(self._show_profile_menu)
         self.home.playMedia.connect(self.play_media)
         self.home.openLibrary.connect(self.show_library)
+        self.home.filesSelected.connect(self._open_paths)
         self.home.settingsRequested.connect(self.open_settings)
         self.home.searchRequested.connect(self._search_library)
         self.home.playlistActivated.connect(lambda _key: self.show_library("playlists"))
@@ -398,10 +400,14 @@ class MainWindow(QMainWindow):
         self.library.settingsRequested.connect(self.open_settings)
         self.library.queueChanged.connect(self._refresh_queues)
         self.library.openDrawer.connect(self.toggle_drawer)
+        self.library.addRequested.connect(self._library_add)
+        self.library.actionRequested.connect(self._library_action)
         self.stage.doubleClicked.connect(self.toggle_fullscreen)
         self.stage.singleClicked.connect(self._stage_clicked)
+        self.top.backClicked.connect(lambda: self.show_library("videos"))
         self.top.menuClicked.connect(self.show_main_menu)
         self.top.folderClicked.connect(self.toggle_drawer)
+        self.top.sidebarClicked.connect(lambda: self.toggle_sidebar())
         self.top.pinToggled.connect(self._toggle_on_top)
         self.top.opacityChanged.connect(self._set_opacity)
         self.top.pipClicked.connect(self.toggle_pip)
@@ -602,6 +608,19 @@ class MainWindow(QMainWindow):
                     self._activity()
             except Exception:
                 pass
+        elif kind == QEvent.Type.Wheel:
+            if isinstance(watched, (QComboBox, QAbstractSpinBox, QSlider)):
+                if isinstance(watched, QComboBox) and watched.view().isVisible():
+                    return super().eventFilter(watched, event)
+                event.ignore()
+                parent = watched.parentWidget()
+                while parent is not None:
+                    if isinstance(parent, QAbstractScrollArea):
+                        QApplication.sendEvent(parent, event)
+                        if event.isAccepted():
+                            break
+                    parent = parent.parentWidget()
+                return True
         elif kind == QEvent.Type.KeyPress:
             if self._should_handle_key(watched):
                 if self._handle_key(event):
@@ -637,6 +656,7 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self.home)
         self.nav.show()
         self.nav.set_active("home")
+        self.top.set_theater_mode(False)
         self.home.refresh()
         self._show_controls()
         self._update_overlay_geometry()
@@ -654,6 +674,7 @@ class MainWindow(QMainWindow):
         self.nav.show()
         self.nav.set_active(kind if kind in {"home", "videos", "music", "network",
                                              "playlists", "recent"} else "videos")
+        self.top.set_theater_mode(False)
         if kind == "playlists":
             self.hub.playlists.set_active(int(self.hub.playlists.active_tab()["id"])) if \
                 self.hub.playlists.active_tab() else None
@@ -665,9 +686,29 @@ class MainWindow(QMainWindow):
         self._view = "theater"
         self.stack.setCurrentWidget(self.theater)
         self.nav.hide()
+        self.top.set_theater_mode(True)
         self._show_controls()
         self._update_overlay_geometry()
         self.stage.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def _library_add(self, kind: str) -> None:
+        if kind == "network":
+            self.open_network()
+        elif kind == "playlists":
+            self._new_playlist()
+        else:
+            self.open_files()
+
+    def _library_action(self, action: str, row: dict) -> None:
+        if action == "open_network":
+            self.open_network()
+        elif action == "convert":
+            if row:
+                ConvertDialog(row, self).exec()
+            else:
+                self.open_convert()
+        elif action in ("subtitles", "audio"):
+            self._handle_action(action)
 
     def _navigate(self, key: str) -> None:
         if key == "home":
@@ -716,10 +757,13 @@ class MainWindow(QMainWindow):
         self._pending_resume = resume
         self._media = media
         self._media_id = media_id
-        self.controller.load_media(media, autoplay=True, start_at=0.0)
-        self._ensure_in_queue(media_id)
+        self._media = media
+        self._media_id = media_id
         self.stage.set_media(media)
         self.show_theater()
+        QApplication.processEvents()
+        self.controller.load_media(media, autoplay=True, start_at=0.0)
+        self._ensure_in_queue(media_id)
         self._apply_media_to_shell()
         if resume >= 5:
             self.resume.offer(str(media.get("title") or "this file"), resume,
@@ -972,15 +1016,14 @@ class MainWindow(QMainWindow):
         self._handle_action(action)
         return True
 
-    def _show_audio_menu(self) -> None:
-        menu = QMenu(self)
-        menu.setStyleSheet(QApplication.instance().styleSheet())
+    def _collect_tracks(self, mpv_type: str, fallback: list[dict],
+                        default_prefix: str) -> list[dict]:
         tracks = []
         if self.controller.is_real and self.controller.mpv is not None:
             try:
                 raw_tracks = self.controller.mpv.track_list or []
                 for tr in raw_tracks:
-                    if tr.get("type") == "audio":
+                    if tr.get("type") == mpv_type:
                         tid = int(tr.get("id") or 0)
                         lang = tr.get("lang") or ""
                         title = tr.get("title") or ""
@@ -1000,12 +1043,18 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
         if not tracks:
-            for tr in self.controller.audio_tracks:
+            for tr in fallback:
                 tracks.append({
                     "id": int(tr.get("id") or 1),
-                    "label": str(tr.get("title") or f"Track {tr.get('id', 1)}"),
+                    "label": str(tr.get("title") or f"{default_prefix} {tr.get('id', 1)}"),
                     "selected": bool(tr.get("selected")),
                 })
+        return tracks
+
+    def _show_audio_menu(self) -> None:
+        menu = QMenu(self)
+        menu.setStyleSheet(QApplication.instance().styleSheet())
+        tracks = self._collect_tracks("audio", self.controller.audio_tracks, "Track")
 
         hdr = menu.addAction("Audio Tracks")
         hdr.setEnabled(False)
@@ -1057,6 +1106,73 @@ class MainWindow(QMainWindow):
         eq_act = menu.addAction("Audio Equalizer && Studio...")
         eq_act.triggered.connect(lambda: self.toggle_sidebar(True, 3))
         menu.exec(self.cursor().pos())
+
+    def _show_subtitles_menu(self) -> None:
+        menu = QMenu(self)
+        menu.setStyleSheet(QApplication.instance().styleSheet())
+        tracks = self._collect_tracks("sub", self.controller.subtitle_tracks, "Subtitle")
+
+        hdr = menu.addAction("Subtitle Tracks")
+        hdr.setEnabled(False)
+        off_act = menu.addAction("Off")
+        off_act.setCheckable(True)
+        off_act.setChecked(not any(tr["selected"] for tr in tracks))
+        off_act.triggered.connect(
+            lambda checked=False: (
+                self.controller.set_subtitle_track(0),
+                self._osd("Subtitles: Off", "F7"),
+            )
+        )
+        for tr in tracks:
+            act = menu.addAction(tr["label"])
+            act.setCheckable(True)
+            act.setChecked(tr["selected"])
+            act.triggered.connect(
+                lambda checked=False, tid=tr["id"], lbl=tr["label"]: (
+                    self.controller.set_subtitle_track(tid),
+                    self._osd(f"Subtitle: {lbl}", "F7"),
+                )
+            )
+        sec_act = menu.addAction("Secondary Subtitle Track")
+        sec_act.setCheckable(True)
+        sec_act.setChecked(bool(self.controller.secondary_sub))
+        sec_act.triggered.connect(
+            lambda checked=False: (
+                self.controller.set_secondary_subtitle(not self.controller.secondary_sub),
+                self._osd(
+                    "Secondary subtitles: On" if self.controller.secondary_sub else "Secondary subtitles: Off",
+                    "",
+                ),
+            )
+        )
+
+        menu.addSeparator()
+        load_act = menu.addAction("Load Subtitle File…")
+        load_act.triggered.connect(self._load_subtitle_dialog)
+        batch_act = menu.addAction("Batch Subtitle Pairing…")
+        batch_act.triggered.connect(self.open_subtitle_batch)
+
+        menu.addSeparator()
+        studio_act = menu.addAction("Subtitle Studio && Sync...")
+        studio_act.triggered.connect(lambda: self.toggle_sidebar(True, 2))
+        menu.exec(self.cursor().pos())
+
+    def _load_subtitle_dialog(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Open subtitle", str(Path.home()),
+            "Subtitles (*.srt *.ass *.ssa *.vtt);;All files (*)")
+        if not path:
+            return
+        if self.controller.is_real and self.controller.mpv is not None:
+            try:
+                self.controller.mpv.sub_add(path)
+            except Exception:
+                pass
+        self.sidebar.load_subtitle_file(path)
+        if self._media_id:
+            self._attach_subtitle(path)
+        else:
+            self._toast(f"Loaded subtitle · {Path(path).name}", "J")
 
     def _handle_action(self, action: str, context=None) -> None:
         key = self._key_for(action)
@@ -1148,7 +1264,7 @@ class MainWindow(QMainWindow):
         elif action == "drawer":
             self.toggle_drawer()
         elif action == "subtitles":
-            self.toggle_sidebar(True, tab=2)
+            self._show_subtitles_menu()
         elif action == "audio_menu":
             self.toggle_sidebar(True, tab=3)
         elif action == "subtitle_menu":
@@ -1411,6 +1527,8 @@ class MainWindow(QMainWindow):
         self._menu_action(menu, "Open File(s)", "open_file", "Ctrl+O")
         self._menu_action(menu, "Open Folder", "open_folder", "Ctrl+F")
         self._menu_action(menu, "Open Network Stream", "open_network", "Ctrl+N")
+        disc_act = menu.addAction("Open Disc\tCtrl+D")
+        disc_act.triggered.connect(lambda: self._toast("No optical disc drive detected", "D"))
         self._menu_action(menu, "Open Capture Device", "open_capture", "Ctrl+C")
         self._menu_action(menu, "Convert…", "convert", "Ctrl+R")
         recent = self._submenu(menu, "Open Recent")
@@ -1500,7 +1618,7 @@ class MainWindow(QMainWindow):
                 lambda checked=False, tid=int(track.get("id") or 0):
                     self.controller.set_subtitle_track(tid))
         subtitles.addSeparator()
-        self._menu_action(subtitles, "Subtitles Studio", "subtitles", "J")
+        self._menu_action(subtitles, "Subtitles Studio", "subtitle_menu", "J")
         pair = subtitles.addAction("Batch pairing…")
         pair.triggered.connect(self.open_subtitle_batch)
 
@@ -1602,6 +1720,7 @@ class MainWindow(QMainWindow):
         else:
             self.sidebar.hide()
         self.bottom.set_sidebar_active(self._sidebar_open)
+        self.top.set_sidebar_active(self._sidebar_open)
         self._update_overlay_geometry()
 
     def toggle_drawer(self, force: bool | None = None) -> None:
