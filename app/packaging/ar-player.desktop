@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=AR Player
+Comment=Modern Desktop Media Player
+Exec=/home/amr/Documents/Craft Anything/task-build-ar-player/app/scripts/run.sh
+Terminal=false
+Categories=AudioVideo;Video;Player;

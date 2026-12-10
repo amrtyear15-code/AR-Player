@@ -1,0 +1,319 @@
+"""Home dashboard: continue watching, listen again, folders and playlists."""
+from __future__ import annotations
+
+from PyQt6.QtCore import QRectF, QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QFont, QPainter
+from PyQt6.QtWidgets import (QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+                             QPushButton, QScrollArea, QSizePolicy, QVBoxLayout,
+                             QWidget)
+
+from ...db.repositories import RepositoryHub
+from ..theme import theme
+from ..theme.icons import IconFactory
+from ..widgets.artwork import paint_artwork
+from ..widgets.common import Divider, IconButton, SectionTitle, short_clock
+from ..widgets.media_card import MediaCard
+
+
+class AlbumTile(QWidget):
+    activated = pyqtSignal(dict)
+
+    def __init__(self, row: dict, size: int = 140, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.row = dict(row)
+        self.size = size
+        self.hovered = False
+        self.setFixedSize(size, size + 48)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(str(row.get("album") or row.get("title") or ""))
+
+    def enterEvent(self, event) -> None:
+        self.hovered = True
+        self.update()
+
+    def leaveEvent(self, event) -> None:
+        self.hovered = False
+        self.update()
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.activated.emit(self.row)
+
+    def paintEvent(self, event) -> None:
+        t = theme()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        cover = QRectF(0, 0, self.size, self.size)
+        seed = str(self.row.get("artwork") or self.row.get("album") or "vinyl")
+        paint_artwork(p, cover, seed, rounded=5)
+        if self.hovered:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(10, 10, 10, 150))
+            p.drawRoundedRect(cover, 5, 5)
+            box = QRectF(cover.center().x() - 16, cover.center().y() - 16, 32, 32)
+            p.setBrush(QColor(t.accent))
+            p.drawRoundedRect(box, 4, 4)
+            p.drawPixmap(int(box.x() + 8), int(box.y() + 8),
+                         IconFactory.pixmap("play", 16, t.on_accent, t.accent))
+        p.setPen(QColor(t.text))
+        font = p.font()
+        font.setPixelSize(12)
+        font.setWeight(QFont.Weight.DemiBold)
+        p.setFont(font)
+        fm = p.fontMetrics()
+        title = str(self.row.get("album") or self.row.get("title") or "Untitled")
+        p.drawText(QRectF(0, self.size + 7, self.size, 17), Qt.AlignmentFlag.AlignVCenter,
+                   fm.elidedText(title, Qt.TextElideMode.ElideRight, self.size))
+        p.setPen(QColor(t.muted))
+        font.setPixelSize(10)
+        font.setWeight(QFont.Weight.Normal)
+        p.setFont(font)
+        artist = str(self.row.get("artist") or self.row.get("series") or "Various artists")
+        p.drawText(QRectF(0, self.size + 24, self.size, 15), Qt.AlignmentFlag.AlignVCenter,
+                   fm.elidedText(artist, Qt.TextElideMode.ElideRight, self.size))
+        p.end()
+
+
+class FolderRow(QWidget):
+    activated = pyqtSignal(str)
+
+    def __init__(self, icon: str, title: str, meta: str, badge: str = "",
+                 parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.icon_name = icon
+        self.title = title
+        self.meta = meta
+        self.badge = badge
+        self.hovered = False
+        self.setFixedHeight(48)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def enterEvent(self, event) -> None:
+        self.hovered = True
+        self.update()
+
+    def leaveEvent(self, event) -> None:
+        self.hovered = False
+        self.update()
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.activated.emit(self.title)
+
+    def paintEvent(self, event) -> None:
+        t = theme()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if self.hovered:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(t.hover))
+            p.drawRoundedRect(QRectF(0, 0, self.width(), self.height()), 4, 4)
+        box = QRectF(0, 8, 32, 32)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(t.elevated))
+        p.drawRoundedRect(box, 4, 4)
+        p.drawPixmap(int(box.x() + 7), int(box.y() + 7),
+                     IconFactory.pixmap(self.icon_name, 18, t.muted, t.accent))
+        p.setPen(QColor(t.text))
+        font = p.font()
+        font.setPixelSize(12)
+        font.setWeight(QFont.Weight.DemiBold)
+        p.setFont(font)
+        p.drawText(QRectF(42, 8, self.width() - 150, 18), Qt.AlignmentFlag.AlignVCenter, self.title)
+        p.setPen(QColor(t.muted))
+        font.setPixelSize(10)
+        font.setWeight(QFont.Weight.Normal)
+        p.setFont(font)
+        p.drawText(QRectF(42, 25, self.width() - 150, 15), Qt.AlignmentFlag.AlignVCenter, self.meta)
+        if self.badge:
+            p.setPen(QColor(t.accent))
+            font.setPixelSize(10)
+            font.setWeight(QFont.Weight.DemiBold)
+            p.setFont(font)
+            p.drawText(QRectF(self.width() - 100, 0, 82, self.height()),
+                       Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, self.badge)
+        p.drawPixmap(self.width() - 16, 18, IconFactory.pixmap("chevron_right", 12, t.muted, t.accent))
+        p.end()
+
+
+class HomePage(QWidget):
+    playMedia = pyqtSignal(dict)
+    openLibrary = pyqtSignal(str)
+    settingsRequested = pyqtSignal()
+    searchRequested = pyqtSignal(str)
+    playlistActivated = pyqtSignal(str)
+
+    def __init__(self, hub: RepositoryHub, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.hub = hub
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        outer.addWidget(self.scroll)
+        self.content = QWidget()
+        self.scroll.setWidget(self.content)
+        self.layout_ = QVBoxLayout(self.content)
+        self.layout_.setContentsMargins(28, 76, 28, 36)
+        self.layout_.setSpacing(14)
+
+        header = QHBoxLayout()
+        titles = QVBoxLayout()
+        titles.setSpacing(1)
+        self.greeting = QLabel("Good evening")
+        self.greeting.setObjectName("H1")
+        self.date = QLabel("")
+        self.date.setObjectName("Meta")
+        titles.addWidget(self.greeting)
+        titles.addWidget(self.date)
+        header.addLayout(titles)
+        header.addStretch(1)
+        self.search = QLineEdit()
+        self.search.setObjectName("SearchBar")
+        self.search.setPlaceholderText("Search your library…")
+        self.search.setFixedWidth(238)
+        self.search.setClearButtonEnabled(True)
+        self.search.addAction(IconFactory.icon("search", 14, theme().muted, theme().accent),
+                              QLineEdit.ActionPosition.LeadingPosition)
+        self.search.returnPressed.connect(lambda: self.searchRequested.emit(self.search.text()))
+        header.addWidget(self.search)
+        add = QPushButton("  Add media")
+        add.setProperty("variant", "outline")
+        add.setIcon(IconFactory.icon("plus", 13, theme().text, theme().accent))
+        add.setCursor(Qt.CursorShape.PointingHandCursor)
+        add.clicked.connect(self._add_media)
+        header.addWidget(add)
+        self.layout_.addLayout(header)
+
+        self.continue_title = SectionTitle("Continue Watching", "See all")
+        self.continue_title.action_button.clicked.connect(lambda: self.openLibrary.emit("recent"))
+        self.layout_.addWidget(self.continue_title)
+        self.continue_row = QHBoxLayout()
+        self.continue_row.setSpacing(16)
+        self.continue_row.setContentsMargins(0, 0, 0, 0)
+        self.layout_.addLayout(self.continue_row)
+
+        self.listen_title = SectionTitle("Listen Again", "Open music")
+        self.listen_title.action_button.clicked.connect(lambda: self.openLibrary.emit("music"))
+        self.layout_.addWidget(self.listen_title)
+        self.listen_row = QHBoxLayout()
+        self.listen_row.setSpacing(16)
+        self.listen_row.addStretch(1)
+        self.layout_.addLayout(self.listen_row)
+
+        bottom = QHBoxLayout()
+        bottom.setSpacing(24)
+        left_col = QVBoxLayout()
+        left_col.setSpacing(4)
+        left_title = QLabel("Frequently visited folders")
+        left_title.setObjectName("H3")
+        left_col.addWidget(left_title)
+        self.folders_box = QWidget()
+        self.folders_layout = QVBoxLayout(self.folders_box)
+        self.folders_layout.setContentsMargins(0, 0, 0, 0)
+        self.folders_layout.setSpacing(2)
+        left_col.addWidget(self.folders_box)
+        bottom.addLayout(left_col, 1)
+        right_col = QVBoxLayout()
+        right_col.setSpacing(4)
+        right_title = QLabel("Your playlists")
+        right_title.setObjectName("H3")
+        right_col.addWidget(right_title)
+        self.playlists_box = QWidget()
+        self.playlists_layout = QVBoxLayout(self.playlists_box)
+        self.playlists_layout.setContentsMargins(0, 0, 0, 0)
+        self.playlists_layout.setSpacing(2)
+        right_col.addWidget(self.playlists_box)
+        bottom.addLayout(right_col, 1)
+        self.layout_.addLayout(bottom)
+        self.layout_.addStretch(1)
+        self.refresh()
+
+    def refresh(self) -> None:
+        from ...services.library_indexer import demo_home_labels
+        labels = demo_home_labels()
+        self.greeting.setText(labels["greeting"])
+        self.date.setText(f"{labels['date']}  ·  \u2066Your library, exactly where you left it.\u2069")
+        self._clear(self.continue_row)
+        rows = self.hub.watch.continue_watching(4)
+        if not rows:
+            rows = self.hub.media.with_progress("video", 4)
+        for row in rows[:3]:
+            card = MediaCard(dict(row), width=278)
+            card.activated.connect(self.playMedia)
+            card.bookmarkClicked.connect(self._toggle_bookmark)
+            card.queueClicked.connect(lambda r: self._queue(r))
+            self.continue_row.addWidget(card)
+        self.continue_row.addStretch(1)
+
+        self._clear(self.listen_row)
+        albums = self.hub.db.query(
+            """SELECT album, artist, artwork, MIN(m.id) AS id, MIN(m.duration_sec) AS duration_sec,
+                      MAX(year) AS year, COUNT(*) AS tracks,
+                      COALESCE(MAX(h.last_played), 0) AS last_played
+               FROM media m LEFT JOIN watch_history h ON h.media_id=m.id
+               WHERE m.kind='audio' AND m.album IS NOT NULL
+               GROUP BY album ORDER BY last_played DESC LIMIT 5""")
+        for album in albums:
+            tile = AlbumTile(dict(album), 128)
+            tile.activated.connect(self.playMedia)
+            self.listen_row.addWidget(tile)
+        if not albums:
+            hint = QLabel("Add a music folder to build your listening history.")
+            hint.setObjectName("Muted")
+            self.listen_row.addWidget(hint)
+        self.listen_row.addStretch(1)
+
+        self._clear(self.folders_layout)
+        series = self.hub.db.query(
+            """SELECT series, COUNT(*) AS n, MAX(added_at) AS last
+               FROM media WHERE series IS NOT NULL AND kind='video'
+               GROUP BY series ORDER BY last DESC LIMIT 3""")
+        for item in series:
+            row = FolderRow("folder", str(item["series"]),
+                            f"{item['n']} episodes  ·  Series folder", "Open")
+            row.activated.connect(lambda _text: self.openLibrary.emit("videos"))
+            self.folders_layout.addWidget(row)
+        if not series:
+            self.folders_layout.addWidget(QLabel("No folders indexed yet."))
+
+        self._clear(self.playlists_layout)
+        for playlist in self.hub.playlists.tabs()[:3]:
+            count = self.hub.db.one(
+                "SELECT COUNT(*) AS n FROM playlist_items WHERE playlist_id=?",
+                (playlist["id"],))["n"]
+            row = FolderRow("queue", str(playlist["name"]),
+                            f"{count} items  ·  Multi-tab playlist",
+                            "Playlist")
+            row.activated.connect(lambda name, pid=playlist["id"]: self._open_playlist(int(pid)))
+            self.playlists_layout.addWidget(row)
+
+    def _open_playlist(self, playlist_id: int) -> None:
+        self.hub.playlists.open(playlist_id)
+        self.playlistActivated.emit("playlist")
+
+    def _add_media(self) -> None:
+        files, _ = QFileDialog.getOpenFileNames(self, "Open Media", "", "Media files (*.mp4 *.mkv *.mp3 *.flac *.m3u8);;All files (*)")
+        if files:
+            for f in files:
+                self.hub.media.get_or_create(f)
+            self.openLibrary.emit("videos")
+
+    def _clear(self, layout) -> None:
+        while layout.count():
+            item = layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+    def _toggle_bookmark(self, row: dict) -> None:
+        media_id = int(row.get("id") or 0)
+        if not media_id:
+            return
+        self.hub.bookmarks.add(media_id, float(row.get("resume_sec") or 0), "Saved from Home")
+
+    def _queue(self, row: dict) -> None:
+        media_id = int(row.get("id") or 0)
+        if media_id:
+            self.hub.queue.add(media_id)

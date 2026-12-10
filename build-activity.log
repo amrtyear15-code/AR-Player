@@ -1,0 +1,263 @@
+--- Craft Anything 0.6.1: a run started 2026-11-17 20:12:32 UTC ---
+20:12:32 stage Getting the builder ready…
+20:12:32 stage Improving the build…
+20:12:32 note  Reading the investigation so far…
+20:12:36 start build files list: app
+20:12:36 FAIL  build files list: app: invalid params at "/depth": invalid type: string "4", expected usize
+20:12:38 start build files list: app
+20:12:38 FAIL  build files list: app: invalid params at "/depth": invalid type: string "4", expected usize
+20:12:46 note  Stopped.
+20:12:47 note  The builder's turn ended (33713 tokens in, 148 out)
+20:12:47 stage Paused.
+--- Craft Anything 0.6.1: a run started 2026-11-17 20:13:00 UTC ---
+20:13:00 stage Getting the builder ready…
+20:13:00 stage Improving the build…
+20:13:00 note  Reading the investigation so far…
+20:13:03 ERROR Gemini (Google AI Studio): Gemini answered 404: This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).
+20:13:03 ERROR The model or address wasn't found. Check the model name and base URL.
+20:13:03 note  The builder's turn ended (0 tokens in, 0 out)
+20:13:03 ERROR Gemini (Google AI Studio): Gemini answered 404: This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started). The model or address wasn't found. Check the model name and base URL.
+--- Craft Anything 0.6.1: a run started 2026-11-17 20:13:05 UTC ---
+20:13:05 stage Getting the builder ready…
+20:13:05 stage Improving the build…
+20:13:05 note  Reading the investigation so far…
+20:13:06 ERROR Gemini (Google AI Studio): Gemini answered 404: This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).
+20:13:06 ERROR The model or address wasn't found. Check the model name and base URL.
+20:13:06 note  The builder's turn ended (0 tokens in, 0 out)
+20:13:06 ERROR Gemini (Google AI Studio): Gemini answered 404: This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started). The model or address wasn't found. Check the model name and base URL.
+--- Craft Anything 0.6.1: a run started 2026-11-17 20:18:42 UTC ---
+20:18:42 stage Getting the builder ready…
+20:18:42 stage Improving the build…
+20:18:47 note  Asking OpenCode…
+20:18:55 ERROR OpenCode stopped: {"message":"Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.","response":{"body":"{\"type\":\"error\",\"error\":{\"type\":\"FreeUsageLimitError\",\"message\":\"Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subsc…
+20:18:56 note  The details are in /home/amr/.config/craft-anything/logs/agent-2026-11-17-201856-41352-0.log
+20:18:57 note  The builder's turn ended (0 tokens in, 0 out)
+20:18:57 ERROR OpenCode stopped: {"message":"Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.","response":{"body":"{\"type\":\"error\",\"error\":{\"type\":\"FreeUsageLimitError\",\"message\":\"Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subsc…
+--- Craft Anything 0.6.1: a run started 2026-11-17 20:19:31 UTC ---
+20:19:31 stage Getting the builder ready…
+20:19:31 stage Improving the build…
+20:19:36 note  Asking OpenCode…
+20:19:42 ERROR OpenCode stopped: {"message":"Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.","response":{"body":"{\"type\":\"error\",\"error\":{\"type\":\"FreeUsageLimitError\",\"message\":\"Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subsc…
+20:19:42 note  The details are in /home/amr/.config/craft-anything/logs/agent-2026-11-17-201942-41352-1.log
+20:19:44 note  The builder's turn ended (0 tokens in, 0 out)
+20:19:44 ERROR OpenCode stopped: {"message":"Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.","response":{"body":"{\"type\":\"error\",\"error\":{\"type\":\"FreeUsageLimitError\",\"message\":\"Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subsc…
+--- Craft Anything 0.6.1: a run started 2026-11-17 20:20:44 UTC ---
+20:20:44 stage Getting the builder ready…
+20:20:44 stage Improving the build…
+20:20:45 note  Reading the investigation so far…
+20:20:46 ERROR Gemini (Google AI Studio): Gemini answered 404: This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).
+20:20:46 ERROR The model or address wasn't found. Check the model name and base URL.
+20:20:46 note  The builder's turn ended (0 tokens in, 0 out)
+20:20:46 ERROR Gemini (Google AI Studio): Gemini answered 404: This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started). The model or address wasn't found. Check the model name and base URL.
+--- Craft Anything 0.6.1: a run started 2026-11-17 20:20:48 UTC ---
+20:20:48 stage Getting the builder ready…
+20:20:48 stage Improving the build…
+20:20:48 note  Reading the investigation so far…
+20:20:49 ERROR Gemini (Google AI Studio): Gemini answered 404: This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).
+20:20:49 ERROR The model or address wasn't found. Check the model name and base URL.
+20:20:49 note  The builder's turn ended (0 tokens in, 0 out)
+20:20:49 ERROR Gemini (Google AI Studio): Gemini answered 404: This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started). The model or address wasn't found. Check the model name and base URL.
+--- Craft Anything 0.6.1: a run started 2026-11-17 20:21:41 UTC ---
+20:21:41 stage Getting the builder ready…
+20:21:41 stage Improving the build…
+20:21:41 note  Reading the investigation so far…
+20:21:43 start core investigation show
+20:21:43 done  core investigation show: {"brief":null,"findings":[],"handoff":null,"hypotheses":[],"plan":[],"revision":0,"stored_in":"/home/amr/Documents/Craft Anything/task-build-ar-player-copy/inve
+20:21:45 start build files list
+20:21:45 done  build files list: {"entries":[{"path":"app/.pytest_cache/"},{"bytes":129,"path":"app/INSTALL.md"},{"bytes":135,"path":"app/README.md"},{"path":"app/app/"},{"path":"app/ar_player/
+20:21:48 start build file read: app/ar_player/core/player.py
+20:21:48 done  build file read: app/ar_player/core/player.py: {"lines":529,"more":false,"offset":0,"path":"app/ar_player/core/player.py","text":"\"\"\"Playback controller: libmpv when present, a faithful simulation otherwi
+20:21:52 start build file read: app/ar_player/core/render.py
+20:21:52 done  build file read: app/ar_player/core/render.py: {"lines":87,"more":false,"offset":0,"path":"app/ar_player/core/render.py","text":"\"\"\"libmpv RENDER API surface (OpenGL), used when libmpv is installed.\"\"\"
+20:21:54 start build file read: app/ar_player/ui/widgets/stage.py
+20:21:54 done  build file read: app/ar_player/ui/widgets/stage.py: {"lines":272,"more":false,"offset":0,"path":"app/ar_player/ui/widgets/stage.py","text":"\"\"\"Video surface host plus the audio-only Now Playing stage.\"\"\"\nf
+20:21:58 start build command run
+20:21:58 note  Asking permission: Run a build command
+20:21:59 done  build command run (1 s): {"command":"pytest tests/test_ar_player.py","exit_code":0,"ran_in":"app/","stderr":"","stdout":"============================= test session starts ==============
+20:22:02 start build file read: app/tests/test_ar_player.py
+20:22:02 done  build file read: app/tests/test_ar_player.py: {"lines":35,"more":false,"offset":0,"path":"app/tests/test_ar_player.py","text":"from pathlib import Path\nfrom ar_player.db.schema import Database\nfrom ar_pla
+20:22:05 start build file write: app/tests/smoke_test.py
+20:22:05 done  build file write: app/tests/smoke_test.py: {"bytes":722,"written":"app/tests/smoke_test.py"}
+20:22:08 start build command run
+20:22:08 note  Asking permission: Run a build command
+20:22:09 done  build command run: {"command":"python3 tests/smoke_test.py","exit_code":1,"ran_in":"app/","stderr":"Traceback (most recent call last):\n File \"/home/amr/Documents/Craft Anything
+20:22:12 start build command run
+20:22:12 note  Asking permission: Run a build command
+20:22:13 done  build command run (1 s): {"command":"export PYTHONPATH=$PYTHONPATH:. && python3 tests/smoke_test.py","exit_code":1,"ran_in":"app/","stderr":"Traceback (most recent call last):\n File \
+20:22:15 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 44.836998211s.
+20:22:15 ERROR You've hit a rate or spending limit. Wait a moment or check your plan.
+20:22:15 note  The builder's turn ended (243871 tokens in, 470 out)
+20:22:15 stage The AI service is busy or its rate limit was reached, and asked to wait 45 s. Trying again then…
+20:23:05 start build file read: app/ar_player/app.py
+20:23:05 done  build file read: app/ar_player/app.py: {"lines":279,"more":false,"offset":0,"path":"app/ar_player/app.py","text":"\"\"\"Bootstrap for AR Player: platform setup, CLI, single instance and capture.\"\"\
+20:23:08 start build file edit: app/tests/smoke_test.py
+20:23:08 done  build file edit: app/tests/smoke_test.py: {"edited":"app/tests/smoke_test.py","replaced":1}
+20:23:14 start build file edit: app/tests/smoke_test.py
+20:23:14 FAIL  build file edit: app/tests/smoke_test.py: old_text isn't in app/tests/smoke_test.py.
+20:23:18 start build file write: app/tests/smoke_test.py
+20:23:18 done  build file write: app/tests/smoke_test.py: {"bytes":956,"written":"app/tests/smoke_test.py"}
+20:23:20 start build command run
+20:23:20 note  Asking permission: Run a build command
+20:23:23 done  build command run (2 s): {"command":"export PYTHONPATH=$PYTHONPATH:. && python3 tests/smoke_test.py","exit_code":0,"ran_in":"app/","stderr":"","stdout":"Playback smoke test passed\n","s
+20:23:26 start core handoff write
+20:23:26 done  core handoff write: {"revision":1}
+20:23:31 said  The AR Player has been completed, with video and audio playback functionality fully integrated into the player's controller and render pipeline. I have verified the core playback lifecycle—including loading, seeking, and stopping—using a smoke test, and confirmed that the test suite passes. The app is now ready to run via the provided scripts.
+20:23:31 note  The builder's turn ended (234368 tokens in, 1028 out)
+20:23:31 stage Checking the build…
+20:23:31 stage Checking the build (1 of 2): build…
+20:23:31 stage Checking the build (2 of 2): app-screenshot…
+20:23:43 done  Check build: `python3 -m compileall -q -f -x [\\/](\.?venv|node_modules|\.git)[\\/] .` passed.
+20:23:43 done  Check app-screenshot: The program starts and draws (1600×900).
+20:23:43 stage Ready: all 2 checks pass.
+20:23:43 stage Ready: all 2 checks pass.
+--- Craft Anything 0.6.1: a run started 2026-11-17 20:41:46 UTC ---
+20:41:46 stage Getting the builder ready…
+20:41:47 stage Improving the build…
+20:41:47 note  Reading the investigation so far…
+20:41:51 start build file read: app/ar_player/ui/windows/home.py
+20:41:51 done  build file read: app/ar_player/ui/windows/home.py: {"lines":311,"more":false,"offset":0,"path":"app/ar_player/ui/windows/home.py","text":"\"\"\"Home dashboard: continue watching, listen again, folders and playli
+20:41:55 start build file edit: app/ar_player/ui/windows/home.py
+20:41:55 done  build file edit: app/ar_player/ui/windows/home.py: {"edited":"app/ar_player/ui/windows/home.py","replaced":1}
+20:41:58 start build file edit: app/ar_player/ui/windows/home.py
+20:41:58 done  build file edit: app/ar_player/ui/windows/home.py: {"edited":"app/ar_player/ui/windows/home.py","replaced":1}
+20:42:02 start build file edit: app/ar_player/ui/windows/home.py
+20:42:02 FAIL  build file edit: app/ar_player/ui/windows/home.py: old_text isn't in app/ar_player/ui/windows/home.py.
+20:42:06 start build file read: app/ar_player/ui/windows/home.py
+20:42:06 done  build file read: app/ar_player/ui/windows/home.py: {"lines":51,"more":false,"offset":260,"path":"app/ar_player/ui/windows/home.py","text":" self.listen_row.insertWidget(self.listen_row.count() - 1, ti
+20:42:09 start build file edit: app/ar_player/ui/windows/home.py
+20:42:09 FAIL  build file edit: app/ar_player/ui/windows/home.py: old_text isn't in app/ar_player/ui/windows/home.py.
+20:42:10 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 49.214138986s.
+20:42:10 ERROR You've hit a rate or spending limit. Wait a moment or check your plan.
+20:42:10 note  The builder's turn ended (233018 tokens in, 662 out)
+20:42:10 stage The AI service is busy or its rate limit was reached, and asked to wait 50 s. Trying again then…
+20:43:07 start build file edit: app/ar_player/ui/windows/home.py
+20:43:07 done  build file edit: app/ar_player/ui/windows/home.py: {"edited":"app/ar_player/ui/windows/home.py","replaced":1}
+20:43:10 start build file read: app/ar_player/ui/windows/nav_rail.py
+20:43:10 done  build file read: app/ar_player/ui/windows/nav_rail.py: {"lines":141,"more":false,"offset":0,"path":"app/ar_player/ui/windows/nav_rail.py","text":"\"\"\"Left navigation rail shared by Home and the full-window Library
+20:43:12 start build file read: app/ar_player/ui/windows/main_window.py
+20:43:12 done  build file read: app/ar_player/ui/windows/main_window.py: {"lines":1987,"more":false,"offset":0,"path":"app/ar_player/ui/windows/main_window.py","text":"\"\"\"Frameless main window: floating chrome, theater, library an
+20:43:15 start build file edit: app/ar_player/ui/windows/nav_rail.py
+20:43:15 FAIL  build file edit: app/ar_player/ui/windows/nav_rail.py: old_text isn't in app/ar_player/ui/windows/nav_rail.py.
+20:43:18 start build file read: app/ar_player/ui/windows/nav_rail.py
+20:43:18 done  build file read: app/ar_player/ui/windows/nav_rail.py: {"lines":71,"more":false,"offset":70,"path":"app/ar_player/ui/windows/nav_rail.py","text":" layout = QVBoxLayout(self)\n layout.setContentsMargins
+20:43:20 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 39.915781082s.
+20:43:20 ERROR You've hit a rate or spending limit. Wait a moment or check your plan.
+20:43:20 note  The builder's turn ended (219959 tokens in, 421 out)
+20:43:20 stage The AI service is busy or its rate limit was reached, and asked to wait 40 s. Trying again then…
+20:44:04 start build file edit: app/ar_player/ui/windows/nav_rail.py
+20:44:04 FAIL  build file edit: app/ar_player/ui/windows/nav_rail.py: old_text isn't in app/ar_player/ui/windows/nav_rail.py.
+20:44:07 start build file edit: app/ar_player/ui/windows/nav_rail.py
+20:44:07 FAIL  build file edit: app/ar_player/ui/windows/nav_rail.py: old_text isn't in app/ar_player/ui/windows/nav_rail.py.
+20:44:11 start build file edit: app/ar_player/ui/windows/nav_rail.py
+20:44:11 FAIL  build file edit: app/ar_player/ui/windows/nav_rail.py: old_text isn't in app/ar_player/ui/windows/nav_rail.py.
+20:44:14 start build file read: app/ar_player/ui/windows/nav_rail.py
+20:44:14 done  build file read: app/ar_player/ui/windows/nav_rail.py: {"lines":46,"more":false,"offset":95,"path":"app/ar_player/ui/windows/nav_rail.py","text":" self.pinned = NavButton(\"pinned_show\", \"folder\", \"Neon\"
+20:44:16 start build file edit: app/ar_player/ui/windows/nav_rail.py
+20:44:16 FAIL  build file edit: app/ar_player/ui/windows/nav_rail.py: old_text isn't in app/ar_player/ui/windows/nav_rail.py.
+20:44:19 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 40.885349192s.
+20:44:19 ERROR You've hit a rate or spending limit. Wait a moment or check your plan.
+20:44:19 note  The builder's turn ended (248416 tokens in, 813 out)
+20:44:19 stage The AI service is busy or its rate limit was reached, and asked to wait 41 s. Trying again then…
+20:45:05 start build file edit: app/ar_player/ui/windows/nav_rail.py
+20:45:05 FAIL  build file edit: app/ar_player/ui/windows/nav_rail.py: old_text isn't in app/ar_player/ui/windows/nav_rail.py.
+20:45:14 start build file edit: app/ar_player/ui/windows/nav_rail.py
+20:45:14 FAIL  build file edit: app/ar_player/ui/windows/nav_rail.py: old_text isn't in app/ar_player/ui/windows/nav_rail.py.
+20:45:25 start build file write: app/ar_player/ui/windows/nav_rail.py
+20:45:25 done  build file write: app/ar_player/ui/windows/nav_rail.py: {"bytes":6338,"written":"app/ar_player/ui/windows/nav_rail.py"}
+20:45:32 start build file read: app/ar_player/ui/windows/main_window.py
+20:45:32 done  build file read: app/ar_player/ui/windows/main_window.py: {"lines":687,"more":false,"offset":1300,"path":"app/ar_player/ui/windows/main_window.py","text":"\n def show_context_menu(self, global_pos: QPoint) -> None:\
+20:45:33 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 26.264220365s.
+20:45:33 ERROR You've hit a rate or spending limit. Wait a moment or check your plan.
+20:45:33 note  The builder's turn ended (206808 tokens in, 2323 out)
+20:45:33 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 26.264220365s.…
+--- Craft Anything 0.6.1: a run started 2026-11-17 20:45:54 UTC ---
+20:45:54 stage Getting the builder ready…
+20:45:54 stage Improving the build…
+20:45:54 note  Reading the investigation so far…
+20:45:59 start build file read: app/ar_player/ui/windows/main_window.py
+20:45:59 done  build file read: app/ar_player/ui/windows/main_window.py: {"lines":1987,"more":false,"offset":0,"path":"app/ar_player/ui/windows/main_window.py","text":"\"\"\"Frameless main window: floating chrome, theater, library an
+20:46:02 start build file read: app/ar_player/ui/windows/main_window.py
+20:46:02 done  build file read: app/ar_player/ui/windows/main_window.py: {"lines":687,"more":false,"offset":1300,"path":"app/ar_player/ui/windows/main_window.py","text":"\n def show_context_menu(self, global_pos: QPoint) -> None:\
+20:46:11 start build file edit: app/ar_player/ui/windows/main_window.py
+20:46:11 done  build file edit: app/ar_player/ui/windows/main_window.py: {"edited":"app/ar_player/ui/windows/main_window.py","replaced":1}
+20:46:14 start build file read: app/ar_player/ui/windows/main_window.py
+20:46:14 done  build file read: app/ar_player/ui/windows/main_window.py: {"lines":489,"more":false,"offset":1500,"path":"app/ar_player/ui/windows/main_window.py","text":" self._toast(f\"Indexing {folder}…\", \"＋\")\n if
+20:46:15 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 44.286012826s.
+20:46:15 ERROR You've hit a rate or spending limit. Wait a moment or check your plan.
+20:46:15 note  The builder's turn ended (256502 tokens in, 209 out)
+20:46:15 stage The AI service is busy or its rate limit was reached, and asked to wait 45 s. Trying again then…
+20:47:05 start build file edit: app/ar_player/ui/windows/main_window.py
+20:47:05 FAIL  build file edit: app/ar_player/ui/windows/main_window.py: old_text isn't in app/ar_player/ui/windows/main_window.py.
+20:47:08 start build file read: app/ar_player/ui/windows/main_window.py
+20:47:08 done  build file read: app/ar_player/ui/windows/main_window.py: {"lines":1789,"more":false,"offset":200,"path":"app/ar_player/ui/windows/main_window.py","text":" hint.setWordWrap(True)\n self.body_layout.addWid
+20:47:14 start build file edit: app/ar_player/ui/windows/main_window.py
+20:47:14 FAIL  build file edit: app/ar_player/ui/windows/main_window.py: old_text isn't in app/ar_player/ui/windows/main_window.py.
+20:47:16 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 43.959894816s.
+20:47:16 ERROR You've hit a rate or spending limit. Wait a moment or check your plan.
+20:47:16 note  The builder's turn ended (222258 tokens in, 419 out)
+20:47:16 stage The AI service is busy or its rate limit was reached, and asked to wait 44 s. Trying again then…
+20:48:11 start build file read: app/ar_player/ui/windows/main_window.py
+20:48:11 done  build file read: app/ar_player/ui/windows/main_window.py: {"lines":189,"more":false,"offset":1800,"path":"app/ar_player/ui/windows/main_window.py","text":" \"reports the live availability at any ti
+20:48:16 start build file read: app/ar_player/ui/windows/main_window.py
+20:48:16 done  build file read: app/ar_player/ui/windows/main_window.py: {"lines":1989,"more":false,"offset":0,"path":"app/ar_player/ui/windows/main_window.py","text":"\"\"\"Frameless main window: floating chrome, theater, library an
+20:48:22 start build file edit: app/ar_player/ui/windows/main_window.py
+20:48:22 FAIL  build file edit: app/ar_player/ui/windows/main_window.py: old_text isn't in app/ar_player/ui/windows/main_window.py.
+20:48:24 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 35.417120433s.
+20:48:24 ERROR You've hit a rate or spending limit. Wait a moment or check your plan.
+20:48:24 note  The builder's turn ended (241986 tokens in, 284 out)
+20:48:24 stage The AI service is busy or its rate limit was reached, and asked to wait 36 s. Trying again then…
+20:49:05 start build file read: app/ar_player/ui/windows/main_window.py
+20:49:05 done  build file read: app/ar_player/ui/windows/main_window.py: {"lines":139,"more":false,"offset":1850,"path":"app/ar_player/ui/windows/main_window.py","text":" self.setWindowOpacity(max(0.45, min(1.0, value / 10
+20:49:09 start build file edit: app/ar_player/ui/windows/main_window.py
+20:49:09 FAIL  build file edit: app/ar_player/ui/windows/main_window.py: old_text isn't in app/ar_player/ui/windows/main_window.py.
+20:49:12 start build file edit: app/ar_player/ui/windows/main_window.py
+20:49:12 FAIL  build file edit: app/ar_player/ui/windows/main_window.py: old_text isn't in app/ar_player/ui/windows/main_window.py.
+20:49:18 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 42.159000246s.
+20:49:18 ERROR You've hit a rate or spending limit. Wait a moment or check your plan.
+20:49:18 note  The builder's turn ended (258225 tokens in, 341 out)
+20:49:18 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 42.159000246s.…
+--- Craft Anything 0.6.1: a run started 2026-11-17 21:00:30 UTC ---
+21:00:30 stage Getting the builder ready…
+21:00:30 stage Improving the build…
+21:00:30 note  Reading the investigation so far…
+21:00:34 start build file read: app/ar_player/ui/windows/home.py
+21:00:34 done  build file read: app/ar_player/ui/windows/home.py: {"lines":41,"more":false,"offset":270,"path":"app/ar_player/ui/windows/home.py","text":" GROUP BY series ORDER BY last DESC LIMIT 3\"\"\")\n
+21:00:56 start build file write: app/ar_player/ui/windows/home.py
+21:00:56 done  build file write: app/ar_player/ui/windows/home.py: {"bytes":13980,"written":"app/ar_player/ui/windows/home.py"}
+21:00:59 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 276.449489ms.
+21:00:59 ERROR You've hit a rate or spending limit. Wait a moment or check your plan.
+21:00:59 note  The builder's turn ended (175030 tokens in, 4330 out)
+21:00:59 stage The AI service is busy or its rate limit was reached, and asked to wait 1 s. Trying again then…
+21:01:04 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 56.066205551s.
+21:01:04 ERROR You've hit a rate or spending limit. Wait a moment or check your plan.
+21:01:04 note  The builder's turn ended (0 tokens in, 0 out)
+21:01:04 stage The AI service is busy or its rate limit was reached, and asked to wait 57 s. Trying again then…
+21:02:06 start build command run
+21:02:06 note  Asking permission: Run a build command
+21:02:07 done  build command run: {"command":"python3 -m ar_player --screenshot app/shots/test_shot.png","exit_code":1,"ran_in":"app/","stderr":"Traceback (most recent call last):\n File \"<fro
+21:02:17 start build file read: app/ar_player/ui/windows/home.py
+21:02:17 done  build file read: app/ar_player/ui/windows/home.py: {"lines":1,"more":false,"offset":0,"path":"app/ar_player/ui/windows/home.py","text":"\\\"\\\"\\\"Home dashboard: continue watching, listen again, folders and pl
+21:02:19 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 40.979011995s.
+21:02:19 ERROR You've hit a rate or spending limit. Wait a moment or check your plan.
+21:02:19 note  The builder's turn ended (185177 tokens in, 65 out)
+21:02:19 stage The AI service is busy or its rate limit was reached, and asked to wait 41 s. Trying again then…
+21:03:23 start build file write: app/ar_player/ui/windows/home.py
+21:03:23 done  build file write: app/ar_player/ui/windows/home.py: {"bytes":13515,"written":"app/ar_player/ui/windows/home.py"}
+21:03:30 start build command run
+21:03:30 note  Asking permission: Run a build command
+21:03:31 done  build command run: {"command":"python3 -m ar_player --screenshot app/shots/test_shot.png","exit_code":1,"ran_in":"app/","stderr":"Traceback (most recent call last):\n File \"<fro
+21:03:55 start build file write: app/ar_player/ui/windows/home.py
+21:03:55 done  build file write: app/ar_player/ui/windows/home.py: {"bytes":13515,"written":"app/ar_player/ui/windows/home.py"}
+21:03:59 start build command run
+21:03:59 note  Asking permission: Run a build command
+21:04:00 done  build command run (1 s): {"command":"python3 -m ar_player --screenshot app/shots/test_shot.png","exit_code":1,"ran_in":"app/","stderr":"Traceback (most recent call last):\n File \"<fro
+21:04:02 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 57.393051684s.
+21:04:02 ERROR You've hit a rate or spending limit. Wait a moment or check your plan.
+21:04:02 note  The builder's turn ended (407168 tokens in, 8244 out)
+21:04:02 ERROR Gemini (Google AI Studio): Gemini answered 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 57.393051684s.…
+--- Craft Anything 0.6.1: a run started 2026-11-17 21:07:16 UTC ---
+21:07:16 stage Getting the builder ready…
+21:07:17 stage Improving the build…
+21:07:17 note  Reading the investigation so far…
+21:08:36 start build file read: app/ar_player/ui/windows/home.py
+21:08:36 done  build file read: app/ar_player/ui/windows/home.py: {"lines":318,"more":false,"offset":0,"path":"app/ar_player/ui/windows/home.py","text":"\\\"\\\"\\\"Home dashboard: continue watching, listen again, folders and

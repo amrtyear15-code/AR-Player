@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ar-player"
+version = "1.0.0"
+description = "Modern PyQt6 + libmpv desktop media player"
+requires-python = ">=3.11"
+dependencies = ["PyQt6>=6.6.0", "python-mpv>=1.0.5"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

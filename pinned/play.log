@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/home/amr/Documents/Craft Anything/task-build-ar-player-copy/app/ar_player/services/library_indexer.py", line 41, in run
+    if self._index_file(path):
+       ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/amr/Documents/Craft Anything/task-build-ar-player-copy/app/ar_player/services/library_indexer.py", line 62, in _index_file
+    existing = self.hub.media.by_path(str(path))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/amr/Documents/Craft Anything/task-build-ar-player-copy/app/ar_player/db/repositories/media.py", line 99, in by_path
+    return self.db.one("SELECT * FROM media WHERE path=?", (path,))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/amr/Documents/Craft Anything/task-build-ar-player-copy/app/ar_player/db/schema.py", line 85, in one
+    return self.conn.execute(sql, tuple(params)).fetchone()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sqlite3.ProgrammingError: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 130340781142144 and this is thread id 130336436512448.
