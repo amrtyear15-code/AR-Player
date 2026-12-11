@@ -37,6 +37,7 @@ class Database:
             ok = row is not None and str(row[0]).lower() == "ok"
             if ok:
                 migrate(conn)
+                self._remove_demo_media(conn)
                 return conn
             raise sqlite3.DatabaseError("quick_check failed")
         except sqlite3.DatabaseError as exc:
@@ -48,7 +49,22 @@ class Database:
             self._backup_and_reset()
             conn = self._connect()
             migrate(conn)
+            self._remove_demo_media(conn)
             return conn
+
+    @staticmethod
+    def _remove_demo_media(conn: sqlite3.Connection) -> None:
+        demo_ids = "SELECT id FROM media WHERE path LIKE 'demo://%' OR is_demo=1"
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            for table in ("watch_history", "queue", "playlist_items"):
+                conn.execute(
+                    f"DELETE FROM {table} WHERE media_id IN ({demo_ids})")
+            conn.execute(f"DELETE FROM media WHERE id IN ({demo_ids})")
+            conn.commit()
+        except sqlite3.Error:
+            conn.rollback()
+            raise
 
     def _backup_and_reset(self) -> None:
         stamp = time.strftime("%Y%m%d-%H%M%S")

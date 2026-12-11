@@ -9,6 +9,9 @@ import json
 import logging
 from pathlib import Path
 
+from PyQt6.QtCore import QObject
+from PyQt6.QtWidgets import QAbstractButton, QComboBox, QGroupBox, QLabel, QTabWidget
+
 from .constants import I18N_DIR
 
 log = logging.getLogger(__name__)
@@ -67,4 +70,47 @@ def set_language(language: str) -> None:
     _translator.set_language(language)
 
 
-__all__ = ["LANGUAGES", "Translator", "translator", "tr", "set_language"]
+def translate_widget_tree(root, current: Translator | None = None) -> None:
+    """Translate static Qt widget text and actions under a newly built UI root."""
+    catalog = current or _translator
+    widgets = [root, *root.findChildren(QObject)]
+    for widget in widgets:
+        if hasattr(widget, "windowTitle") and hasattr(widget, "setWindowTitle"):
+            title = widget.windowTitle()
+            if title:
+                widget.setWindowTitle(catalog.t(title, title))
+        if isinstance(widget, (QLabel, QAbstractButton)):
+            text = widget.text()
+            if text:
+                widget.setText(catalog.t(text, text))
+        if isinstance(widget, QGroupBox):
+            title = widget.title()
+            if title:
+                widget.setTitle(catalog.t(title, title))
+        if hasattr(widget, "toolTip") and hasattr(widget, "setToolTip"):
+            tip = widget.toolTip()
+            if tip:
+                widget.setToolTip(catalog.t(tip, tip))
+        if hasattr(widget, "placeholderText") and hasattr(widget, "setPlaceholderText"):
+            placeholder = widget.placeholderText()
+            if placeholder:
+                widget.setPlaceholderText(catalog.t(placeholder, placeholder))
+        if isinstance(widget, QComboBox):
+            for index in range(widget.count()):
+                item = widget.itemText(index)
+                if item:
+                    widget.setItemText(index, catalog.t(item, item))
+        if hasattr(widget, "actions"):
+            for action in widget.actions():
+                text = action.text()
+                if text:
+                    action.setText(catalog.t(text, text))
+        if isinstance(widget, QTabWidget):
+            for index in range(widget.count()):
+                text = widget.tabText(index)
+                if text:
+                    widget.setTabText(index, catalog.t(text, text))
+
+
+__all__ = ["LANGUAGES", "Translator", "translator", "tr", "set_language",
+           "translate_widget_tree"]

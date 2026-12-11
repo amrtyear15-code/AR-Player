@@ -97,18 +97,6 @@ def evict_if_needed(limit_bytes: int = THUMB_CACHE_LIMIT_BYTES) -> None:
             break
 
 
-def demo_chapter_marks(duration: float) -> list[dict]:
-    if duration <= 0:
-        duration = 1540.0
-    ratios = [0.0, 0.13, 0.34, 0.60, 0.82, 1.0]
-    titles = ["Cold Open", "The Lighthouse", "Low Tide", "Signal Fire", "End Credits", ""]
-    marks = []
-    for i, title in enumerate(titles[:-1]):
-        marks.append({"title": title, "start": round(duration * ratios[i], 2),
-                      "end": round(duration * ratios[i + 1], 2)})
-    return marks
-
-
 def clear_cache() -> None:
     if not THUMB_CACHE_DIR.exists():
         return

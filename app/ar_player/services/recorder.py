@@ -1,14 +1,10 @@
-"""Clip recorder.
-
-For real files the clip is cut from the source on stop (stream copy, so it is
-fast and lossless). For preview/demo media a short ffmpeg testsrc clip is
-written instead. The approximation is documented in KNOWN_LIMITATIONS.md.
-"""
+"""Clip recorder for local media files and supported network streams."""
 from __future__ import annotations
 
 import logging
 import time
 from pathlib import Path
+from urllib.parse import urlparse
 
 from PyQt6.QtCore import QObject, QProcess, pyqtSignal
 
@@ -31,7 +27,6 @@ class ClipRecorder(QObject):
         self.start_position = 0.0
         self.destination: Path | None = None
         self._pending_seconds = 8.0
-        self._demo = False
 
     @property
     def active(self) -> bool:
@@ -42,6 +37,11 @@ class ClipRecorder(QObject):
             return None
         media = getattr(controller, "media", {}) or {}
         source = str(media.get("path") or "")
+        scheme = urlparse(source).scheme.lower()
+        if not (source and (Path(source).is_file()
+                            or scheme in {"http", "https", "rtsp"})):
+            self.failed.emit("Open a local file or network stream before recording.")
+            return None
         base = Path(directory).expanduser() if directory else DATA_DIR / "recordings"
         base.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -49,7 +49,6 @@ class ClipRecorder(QObject):
         self.destination = base / f"clip-{stamp}{suffix}"
         self.source = source
         self.start_position = float(getattr(controller, "position", 0.0))
-        self._demo = not source or source.startswith("demo://") or not Path(source).exists()
         self.started.emit(str(self.destination))
         return self.destination
 
@@ -63,21 +62,12 @@ class ClipRecorder(QObject):
             self.failed.emit("FFmpeg is not installed, so recording is unavailable.")
             self.destination = None
             return
-        if self._demo:
-            arguments = [
-                "-y", "-hide_banner", "-loglevel", "error",
-                "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30",
-                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
-                "-t", f"{duration:.2f}", "-c:v", "libx264", "-preset", "veryfast",
-                "-c:a", "aac", "-shortest", str(self.destination),
-            ]
-        else:
-            arguments = [
-                "-y", "-hide_banner", "-loglevel", "error",
-                "-ss", f"{self.start_position:.3f}", "-i", self.source,
-                "-t", f"{duration:.2f}", "-c", "copy", "-avoid_negative_ts", "make_zero",
-                str(self.destination),
-            ]
+        arguments = [
+            "-y", "-hide_banner", "-loglevel", "error",
+            "-ss", f"{self.start_position:.3f}", "-i", self.source,
+            "-t", f"{duration:.2f}", "-c", "copy", "-avoid_negative_ts", "make_zero",
+            str(self.destination),
+        ]
         self.process = QProcess(self)
         self.process.finished.connect(self._done)
         self.process.errorOccurred.connect(self._error)

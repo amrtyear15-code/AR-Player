@@ -1,6 +1,9 @@
 """Home dashboard: continue watching, listen again, folders and playlists."""
 from __future__ import annotations
 
+import time
+from pathlib import Path
+
 from PyQt6.QtCore import QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QPainter
 from PyQt6.QtWidgets import (QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
@@ -8,6 +11,7 @@ from PyQt6.QtWidgets import (QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLab
                              QWidget)
 
 from ...db.repositories import RepositoryHub
+from ...i18n import translate_widget_tree, translator
 from ..theme import theme
 from ..theme.icons import IconFactory
 from ..widgets.artwork import paint_artwork
@@ -132,7 +136,9 @@ class FolderRow(QWidget):
             p.setFont(font)
             p.drawText(QRectF(self.width() - 100, 0, 82, self.height()),
                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, self.badge)
-        p.drawPixmap(self.width() - 16, 18, IconFactory.pixmap("chevron_right", 12, t.muted, t.accent))
+        p.drawPixmap(self.width() - 16, 18, IconFactory.pixmap(
+            "chevron_left" if translator().is_rtl else "chevron_right",
+            12, t.muted, t.accent))
         p.end()
 
 
@@ -140,6 +146,7 @@ class HomePage(QWidget):
     filesSelected = pyqtSignal(list)
     playMedia = pyqtSignal(dict)
     openLibrary = pyqtSignal(str)
+    folderRequested = pyqtSignal(str)
     settingsRequested = pyqtSignal()
     searchRequested = pyqtSignal(str)
     playlistActivated = pyqtSignal(str)
@@ -247,14 +254,15 @@ class HomePage(QWidget):
         return scroll, row
 
     def refresh(self) -> None:
-        from ...services.library_indexer import demo_home_labels
-        labels = demo_home_labels()
+        now = time.localtime()
+        hour = now.tm_hour
+        greeting = ("Good morning" if hour < 12 else
+                    "Good afternoon" if hour < 18 else "Good evening")
+        labels = {"greeting": greeting, "date": time.strftime("%A, %d %B")}
         self.greeting.setText(labels["greeting"])
         self.date.setText(f"{labels['date']}  ·  \u2066Your library, exactly where you left it.\u2069")
         self._clear(self.continue_row)
         rows = self.hub.watch.continue_watching(8)
-        if not rows:
-            rows = self.hub.media.with_progress("video", 8)
         for row in rows[:6]:
             card = MediaCard(dict(row), width=278)
             card.activated.connect(self.playMedia)
@@ -269,8 +277,9 @@ class HomePage(QWidget):
                       MAX(year) AS year, COUNT(*) AS tracks,
                       COALESCE(MAX(h.last_played), 0) AS last_played
                FROM media m LEFT JOIN watch_history h ON h.media_id=m.id
-               WHERE m.kind='audio' AND m.album IS NOT NULL
-               GROUP BY album ORDER BY last_played DESC LIMIT 8""")
+               WHERE m.kind='audio' AND m.is_demo=0 AND m.album IS NOT NULL
+               GROUP BY album HAVING MAX(h.last_played)>0
+               ORDER BY last_played DESC LIMIT 8""")
         for album in albums:
             tile = AlbumTile(dict(album), 128)
             tile.activated.connect(self.playMedia)
@@ -286,7 +295,8 @@ class HomePage(QWidget):
             """SELECT artist, artwork, MIN(m.id) AS id, COUNT(*) AS tracks,
                       COALESCE(MAX(h.last_played), 0) AS last_played
                FROM media m LEFT JOIN watch_history h ON h.media_id=m.id
-               WHERE m.kind='audio' AND m.artist IS NOT NULL AND TRIM(m.artist) != ''
+               WHERE m.kind='audio' AND m.is_demo=0 AND m.artist IS NOT NULL
+                 AND TRIM(m.artist) != ''
                GROUP BY artist ORDER BY last_played DESC, tracks DESC LIMIT 8""")
         for art in artists:
             chip = QPushButton(f"{art['artist']}  ·  {art['tracks']} tracks")
@@ -303,17 +313,24 @@ class HomePage(QWidget):
         self.artists_row.addStretch(1)
 
         self._clear(self.folders_layout)
-        series = self.hub.db.query(
-            """SELECT series, COUNT(*) AS n, MAX(added_at) AS last
-               FROM media WHERE series IS NOT NULL AND kind='video'
-               GROUP BY series ORDER BY last DESC LIMIT 3""")
-        for item in series:
-            row = FolderRow("folder", str(item["series"]),
-                            f"{item['n']} episodes  ·  Series folder", "Open")
-            row.activated.connect(lambda _text: self.openLibrary.emit("videos"))
+        folders: dict[str, tuple[int, float]] = {}
+        for item in self.hub.watch.history(500):
+            path = Path(str(item["path"] or ""))
+            if not path.is_file():
+                continue
+            folder = str(path.parent)
+            count, last = folders.get(folder, (0, 0.0))
+            folders[folder] = (count + 1, max(last, float(item["last_played"] or 0)))
+        frequent = sorted(folders.items(), key=lambda entry: (entry[1][0], entry[1][1]),
+                          reverse=True)[:5]
+        for folder, (plays, _last) in frequent:
+            row = FolderRow("folder", Path(folder).name or folder,
+                            f"{plays} plays  ·  {folder}", "Open")
+            row.activated.connect(
+                lambda _text, selected=folder: self.folderRequested.emit(selected))
             self.folders_layout.addWidget(row)
-        if not series:
-            self.folders_layout.addWidget(QLabel("No folders indexed yet."))
+        if not frequent:
+            self.folders_layout.addWidget(QLabel("No frequently visited folders yet."))
 
         self._clear(self.playlists_layout)
         for playlist in self.hub.playlists.tabs()[:3]:
@@ -325,6 +342,7 @@ class HomePage(QWidget):
                             "Playlist")
             row.activated.connect(lambda name, pid=playlist["id"]: self._open_playlist(int(pid)))
             self.playlists_layout.addWidget(row)
+        translate_widget_tree(self)
 
     def _open_playlist(self, playlist_id: int) -> None:
         self.hub.playlists.open(playlist_id)

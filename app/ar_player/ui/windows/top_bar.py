@@ -6,6 +6,7 @@ from PyQt6.QtGui import QColor, QPainter
 from PyQt6.QtWidgets import (QHBoxLayout, QLabel, QPushButton, QSizePolicy,
                              QSlider, QWidget)
 
+from ...i18n import translate_widget_tree, translator
 from ..theme import theme
 from ..theme.icons import IconFactory, paint_emblem
 from ..widgets.common import IconButton
@@ -120,16 +121,18 @@ class TopBar(QWidget):
         self.close = IconButton("close", 15, "Close")
         self.close.clicked.connect(self.closeClicked)
         layout.addWidget(self.close)
+        translate_widget_tree(self)
 
     def set_theater_mode(self, theater: bool) -> None:
         self.back_button.setVisible(bool(theater))
+        self.back_button.set_icon_name("forward" if translator().is_rtl else "back")
 
     def set_sidebar_active(self, active: bool) -> None:
         self.sidebar_button.setActive(bool(active))
 
     def set_media(self, title: str, series: str = "", season: int | None = None,
                   episode: int | None = None) -> None:
-        text = title or "Nothing playing"
+        text = title or translator().t("Nothing playing", "Nothing playing")
         self.title.setText(text)
         has_media = bool(title and title != "Nothing playing")
         self.crumb_sep.setVisible(has_media)
@@ -157,16 +160,18 @@ class TopBar(QWidget):
     def set_wayland_limits(self, on_top_blocked: bool, opacity_blocked: bool) -> None:
         if on_top_blocked:
             self.pin.setEnabled(False)
-            self.pin.setToolTip(
-                "Always-on-top is controlled by your Wayland compositor and is unavailable here.")
+            message = ("Always-on-top is controlled by your Wayland compositor and is unavailable here.")
+            self.pin.setToolTip(translator().t(message, message))
         if opacity_blocked:
             self.opacity.setEnabled(False)
-            self.opacity.setToolTip(
-                "Window opacity is not provided by this Wayland compositor; "
-                "the video remains fully opaque.")
+            message = ("Window opacity is not provided by this Wayland compositor; "
+                       "the video remains fully opaque.")
+            self.opacity.setToolTip(translator().t(message, message))
 
     def _opacity_changed(self, value: int) -> None:
-        self.opacity.setToolTip(f"Window opacity · {value}%")
+        tooltip = translator().t("Window opacity · {value}%",
+                                 "Window opacity · {value}%").format(value=value)
+        self.opacity.setToolTip(tooltip)
         self.opacityChanged.emit(value)
 
     def mousePressEvent(self, event) -> None:

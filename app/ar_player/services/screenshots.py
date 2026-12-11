@@ -76,7 +76,7 @@ def save_screenshot(controller, directory: str | Path | None = None,
     title = str(media.get("title") or "frame").strip().replace(" ", "-")[:48] or "frame"
     path = folder / f"{stamp}-{title}.png"
     source = str(media.get("path") or "")
-    if source and not source.startswith("demo://") and Path(source).exists() and ffmpeg.ffmpeg_path():
+    if source and Path(source).exists() and ffmpeg.ffmpeg_path():
         try:
             if ffmpeg.screenshot(source, float(getattr(controller, "position", 0)), path):
                 return path
@@ -103,7 +103,7 @@ def copy_frame(controller, stage=None) -> bool:
         pixmap = stage.grab()
         if not pixmap.isNull():
             image = pixmap.toImage()
-    if image is None and source and not source.startswith("demo://") and Path(source).exists():
+    if image is None and source and Path(source).exists():
         temporary = default_directory() / "_copy_frame.png"
         if ffmpeg.screenshot(source, float(getattr(controller, "position", 0)), temporary):
             image = QImage(str(temporary))

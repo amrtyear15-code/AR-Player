@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from ...i18n import translate_widget_tree, translator
 from ..theme import theme
 from ..theme.icons import IconFactory
 from .bottom_bar import DEFAULT_BOTTOM_ORDER, DEFAULT_TOP_ORDER
@@ -312,6 +313,10 @@ class ToolbarCustomizer(QWidget):
         if self.bottom_bar is not None and hasattr(self.bottom_bar, "set_customize_mode"):
             self.bottom_bar.set_customize_mode(True)
         self.refresh()
+        self.setLayoutDirection(
+            Qt.LayoutDirection.RightToLeft if translator().is_rtl
+            else Qt.LayoutDirection.LeftToRight)
+        translate_widget_tree(self)
 
     def _on_flip_toggled(self, checked: bool) -> None:
         if self.bottom_bar is not None and hasattr(self.bottom_bar, "set_flip_rows"):

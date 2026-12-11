@@ -85,8 +85,6 @@ SETTINGS_PATH = CONFIG_DIR / "settings.json"
 ICON_DIR = Path(__file__).resolve().parent.parent / "resources" / "icons"
 THEME_DIR = Path(__file__).resolve().parent.parent / "resources" / "themes"
 I18N_DIR = Path(__file__).resolve().parent.parent / "resources" / "i18n"
-DEMO_THUMB = "demo://artwork"
-
 THUMB_CACHE_LIMIT_BYTES = 500 * 1024 * 1024
 
 

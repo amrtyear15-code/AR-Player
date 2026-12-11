@@ -5,6 +5,7 @@ from PyQt6.QtCore import QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter
 from PyQt6.QtWidgets import QButtonGroup, QFrame, QToolButton, QVBoxLayout, QWidget
 
+from ...i18n import translate_widget_tree, translator
 from ..theme import theme
 from ..theme.icons import IconFactory
 
@@ -118,6 +119,7 @@ class NavRail(QWidget):
         self.profile.clicked.connect(self.profileClicked)
         lay.addWidget(self.profile, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.refresh()
+        translate_widget_tree(self)
 
     def toggle_expanded(self) -> None:
         self._expanded = not self._expanded
@@ -133,14 +135,20 @@ class NavRail(QWidget):
                 b.refresh()
 
     def set_profile_name(self, name: str) -> None:
-        c = (name or "Movies").strip()
+        c = (name or translator().t("Movies", "Movies")).strip()
         self.profile.setText(c[:1].upper() or "M")
-        self.profile.setToolTip(f"Workspace profile · {c}")
+        self.profile.setToolTip(
+            translator().t("Workspace profile · {profile}",
+                           f"Workspace profile · {c}").format(profile=c))
+        translate_widget_tree(self)
 
     def refresh(self) -> None:
         t = theme()
+        rtl = translator().is_rtl
         self.collapse_btn.setIcon(IconFactory.icon(
-            "chevron_left" if self._expanded else "chevron_right", 16, t.muted, t.accent))
+            ("chevron_right" if self._expanded else "chevron_left") if rtl else
+            ("chevron_left" if self._expanded else "chevron_right"),
+            16, t.muted, t.accent))
         for b in self._buttons.values():
             b.refresh()
         self.pinned.refresh()

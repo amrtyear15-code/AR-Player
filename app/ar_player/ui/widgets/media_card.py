@@ -46,7 +46,7 @@ class MediaCard(QWidget):
 
     def _ensure_thumbnail(self) -> None:
         path = str(self.row.get("path") or "")
-        if not path or path.startswith("demo://") or self.row.get("kind") == "audio":
+        if not path or self.row.get("kind") == "audio":
             return
         if path in self._thumb_cache or path in self._thumb_pending:
             return

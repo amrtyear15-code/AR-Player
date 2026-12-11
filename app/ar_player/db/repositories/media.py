@@ -36,7 +36,7 @@ class MediaRepository:
             "added_at": time.time(),
             "artwork": meta.get("artwork"),
             "uri": meta.get("uri"),
-            "is_demo": int(meta.get("is_demo") or 0),
+            "is_demo": 0,
             "bitrate": int(meta.get("bitrate") or 0),
             "width": int(meta.get("width") or 0),
             "height": int(meta.get("height") or 0),
@@ -60,7 +60,7 @@ class MediaRepository:
         return self.db.one("SELECT * FROM media WHERE id=?", (media_id,))
 
     def list(self, kind: str | None = None, search: str = "", limit: int = 500):
-        sql = "SELECT * FROM media"
+        sql = "SELECT * FROM media WHERE is_demo=0"
         params: list[Any] = []
         clauses = []
         if kind:
@@ -70,7 +70,7 @@ class MediaRepository:
             clauses.append("(title LIKE ? OR series LIKE ? OR artist LIKE ? OR album LIKE ?)")
             params += [f"%{search}%"] * 4
         if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
+            sql += " AND " + " AND ".join(clauses)
         sql += " ORDER BY added_at DESC LIMIT ?"
         params.append(limit)
         return self.db.query(sql, params)
@@ -88,8 +88,9 @@ class MediaRepository:
                         h.watched
                  FROM media m LEFT JOIN watch_history h ON h.media_id=m.id"""
         params: list[Any] = []
+        sql += " WHERE m.is_demo=0"
         if kind:
-            sql += " WHERE m.kind=?"
+            sql += " AND m.kind=?"
             params.append(kind)
         sql += " ORDER BY COALESCE(h.last_played, m.added_at) DESC LIMIT ?"
         params.append(limit)
@@ -133,7 +134,7 @@ class WatchRepository:
         row = self.get(media_id)
         if not row or row["watched"]:
             return 0.0
-        if float(row["position_sec"] or 0) < 5.0:
+        if float(row["position_sec"] or 0) <= 5.0:
             return 0.0
         return float(row["position_sec"])
 
@@ -142,6 +143,8 @@ class WatchRepository:
             """SELECT m.*, h.position_sec, h.duration_sec, h.percent, h.last_played, h.watched
                FROM watch_history h JOIN media m ON m.id=h.media_id
                WHERE h.watched=0 AND h.position_sec>=5 AND m.kind='video'
+                 AND m.is_demo=0 AND m.path NOT LIKE 'http://%'
+                 AND m.path NOT LIKE 'https://%' AND m.path NOT LIKE 'rtsp://%'
                ORDER BY h.last_played DESC LIMIT ?""", (limit,))
 
     def history(self, limit: int = 60):
@@ -149,12 +152,14 @@ class WatchRepository:
             """SELECT m.*, h.position_sec, h.duration_sec, h.percent, h.last_played,
                       h.watched
                FROM watch_history h JOIN media m ON m.id=h.media_id
+               WHERE m.is_demo=0 AND (h.position_sec>0 OR h.watched=1)
                ORDER BY h.last_played DESC LIMIT ?""", (limit,))
 
     def most_played(self, limit: int = 8):
         return self.db.query(
             """SELECT m.*, COUNT(h.media_id) AS plays, MAX(h.last_played) AS last
                FROM media m LEFT JOIN watch_history h ON h.media_id=m.id
+               WHERE m.is_demo=0
                GROUP BY m.id ORDER BY plays DESC, last DESC LIMIT ?""", (limit,))
 
 

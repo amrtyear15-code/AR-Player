@@ -14,9 +14,6 @@ from ..theme.icons import IconFactory, paint_emblem
 from .artwork import paint_artwork
 from .common import clock
 
-SAMPLE_SUBTITLE = "The tide came in faster than the light could follow."
-
-
 class VideoStage(QWidget):
     doubleClicked = pyqtSignal()
     singleClicked = pyqtSignal()
@@ -46,20 +43,37 @@ class VideoStage(QWidget):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        if self._renderer is not None:
+        if self._renderer is not None and self._renderer.parentWidget() is self:
             self._renderer.setGeometry(self.rect())
 
     def set_media(self, media: dict) -> None:
         self.media = dict(media or {})
         path = str(self.media.get("path") or "")
-        is_audio = (self.media.get("kind") == "audio") or path.startswith("demo://audio")
-        is_real_video = bool(path and not path.startswith("demo://") and not is_audio)
+        is_audio = self.media.get("kind") == "audio"
+        is_real_video = bool(path and not is_audio)
         if self._renderer is not None:
             self._renderer.setVisible(is_real_video)
-            if is_real_video:
+            if is_real_video and self._renderer.parentWidget() is self:
                 self._renderer.setGeometry(self.rect())
                 self._renderer.raise_()
         self.update()
+
+    def attach_renderer(self, parent: QWidget, geometry=None) -> None:
+        if self._renderer is None:
+            return
+        self._renderer.setParent(parent)
+        self._renderer.setGeometry(geometry or parent.rect())
+        self._renderer.show()
+        self._renderer.raise_()
+
+    def restore_renderer(self) -> None:
+        if self._renderer is None:
+            return
+        self._renderer.setParent(self)
+        self._renderer.setGeometry(self.rect())
+        self._renderer.setVisible(bool(self.media.get("path")
+                                       and self.media.get("kind") != "audio"))
+        self._renderer.raise_()
 
     def _on_position(self, _position: float) -> None:
         if self.isVisible() and self.controller.paused is False:
@@ -101,8 +115,7 @@ class VideoStage(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.fillRect(self.rect(), QColor("#080808"))
         media = self.media or {}
-        is_audio = (media.get("kind") == "audio") or (
-            media.get("path", "").startswith("demo://audio"))
+        is_audio = media.get("kind") == "audio"
         if is_audio:
             self._paint_audio_stage(p, media, t)
         else:
@@ -114,8 +127,6 @@ class VideoStage(QWidget):
         if not media:
             self._paint_empty(p, rect, t)
             return
-        path = str(media.get("path") or "")
-        is_demo = not path or path.startswith("demo://")
         seed = str(media.get("artwork") or "harbour")
         if self._renderer is not None and self._renderer.isVisible():
             p.fillRect(rect, QColor("#000000"))
@@ -132,7 +143,7 @@ class VideoStage(QWidget):
         p.fillRect(QRectF(0, rect.height() * 0.62, rect.width(), rect.height() * 0.38), bottom)
 
         # top-left technical chips
-        default_chip = "Demo feature" if is_demo else (media.get("title") or "Video")
+        default_chip = media.get("title") or "Video"
         chips = [media.get("series") or default_chip]
         if media.get("season") is not None and media.get("episode") is not None:
             chips.append(f"S{int(media['season']):02d}E{int(media['episode']):02d}")
@@ -151,30 +162,6 @@ class VideoStage(QWidget):
             p.setPen(QColor(t.text if index != len(chips) - 1 else t.on_accent))
             p.drawText(QRectF(x, y, w, 20), Qt.AlignmentFlag.AlignCenter, chip)
             x += w + 6
-
-        # demo marker, honest about the preview engine
-        p.setPen(QColor(255, 255, 255, 150))
-        font = p.font()
-        font.setPixelSize(10)
-        font.setWeight(QFont.Weight.Medium)
-        p.setFont(font)
-        p.drawText(QRectF(24, rect.height() - 78, 420, 18),
-                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                   "DEMO CONTENT  ·  procedural preview" if self._renderer is None else "")
-
-        # sample subtitle for the stage (demo only)
-        if is_demo and not self.controller.paused and self.controller.position > 20:
-            text = SAMPLE_SUBTITLE
-            font.setPixelSize(19)
-            font.setWeight(QFont.Weight.Medium)
-            p.setFont(font)
-            tw = p.fontMetrics().horizontalAdvance(text)
-            box = QRectF((rect.width() - tw) / 2 - 16, rect.height() - 128, tw + 32, 36)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(0, 0, 0, 140))
-            p.drawRoundedRect(box, 4, 4)
-            p.setPen(QColor("#F2F2F2"))
-            p.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
 
         if self.controller.paused:
             self._paint_paused(p, rect, t)

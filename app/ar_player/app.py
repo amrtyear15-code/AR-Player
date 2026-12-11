@@ -35,7 +35,6 @@ from PyQt6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 from .constants import (APP_NAME, APP_VERSION, LOG_PATH, ORG_NAME, ensure_dirs)  # noqa: E402
 from .context import AppContext  # noqa: E402
 from .core.hotkeys import default_map  # noqa: E402
-from .services.library_indexer import seed_demo_content  # noqa: E402
 from .ui.theme.icons import emblem_pixmap, ensure_icon_files  # noqa: E402
 from .ui.windows.main_window import MainWindow  # noqa: E402
 
@@ -232,7 +231,6 @@ def main(argv: list[str] | None = None) -> int:
     try:
         context = AppContext.create(args.db, with_mpris=not args.no_mpris
                                     and not screenshot_mode, parent=app)
-        seed_demo_content(context.hub)
         _seed_hotkeys(context)
     except Exception as exc:
         log.exception("startup failed")

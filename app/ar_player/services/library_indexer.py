@@ -1,9 +1,8 @@
-"""Background library indexing (ffprobe + mutagen) and first-run demo content."""
+"""Background library indexing (ffprobe + mutagen)."""
 from __future__ import annotations
 
 import hashlib
 import logging
-import time
 from pathlib import Path
 
 from PyQt6.QtCore import QObject, QRunnable, QThreadPool, pyqtSignal
@@ -126,77 +125,6 @@ class LibraryIndexer(QObject):
     def _done(self, indexed: int, skipped: int) -> None:
         self.worker = None
         self.finished.emit(indexed, skipped)
-
-
-DEMO_ITEMS = [
-    {"key": "nh3", "title": "Low Tide", "series": "Neon Harbour", "season": 1,
-     "episode": 3, "duration": 1540, "progress": 130, "art": "harbour", "year": 2026},
-    {"key": "nh2", "title": "Signal Fire", "series": "Neon Harbour", "season": 1,
-     "episode": 2, "duration": 1480, "progress": 611, "art": "signal", "year": 2026},
-    {"key": "nh1", "title": "The Lighthouse", "series": "Neon Harbour", "season": 1,
-     "episode": 1, "duration": 1512, "progress": 1460, "art": "lighthouse", "year": 2026},
-    {"key": "pm1", "title": "Paper Moons", "series": "Paper Moons", "season": 1,
-     "episode": 1, "duration": 1320, "progress": 898, "art": "moons", "year": 2025},
-    {"key": "sb", "title": "Static Bloom", "series": None, "season": None,
-     "episode": None, "duration": 6420, "progress": 742, "art": "bloom", "year": 2024},
-    {"key": "fn", "title": "Field Notes: Coastlines", "series": "Field Notes",
-     "season": 1, "episode": 4, "duration": 2640, "progress": 0, "art": "coast",
-     "year": 2025},
-    {"key": "mv1", "title": "Night Signal", "series": None, "season": None,
-     "episode": None, "duration": 5220, "progress": 0, "art": "night", "year": 2023},
-]
-
-DEMO_ALBUMS = [
-    {"album": "Northbound", "artist": "Halcyon Era", "year": 2025, "art": "vinyl",
-     "tracks": [("Glass Coast", 218), ("Low Beams", 245), ("Northbound", 302),
-                ("Every Hour", 227)]},
-    {"album": "Glass Hours", "artist": "Mira Vale", "year": 2026, "art": "glass",
-     "tracks": [("Amber Room", 201), ("Quiet Machine", 256), ("Glass Hours", 288)]},
-]
-
-
-def seed_demo_content(hub: RepositoryHub) -> None:
-    """First-run content so every screen is alive before a real library is added."""
-    if hub.db.one("SELECT id FROM media WHERE is_demo=1 LIMIT 1"):
-        return
-    media_ids: list[int] = []
-    for item in DEMO_ITEMS:
-        path = f"demo://video/{item['key']}"
-        media_id = hub.media.get_or_create(
-            path, title=item["title"], kind="video", series=item["series"],
-            season=item["season"], episode=item["episode"],
-            duration_sec=item["duration"], artwork=item["art"], year=item["year"],
-            is_demo=1, width=1920, height=1080, bitrate=8_600_000)
-        media_ids.append(media_id)
-        progress = float(item["progress"])
-        if progress > 0:
-            hub.watch.save(media_id, progress, float(item["duration"]))
-    for album in DEMO_ALBUMS:
-        for index, (title, duration) in enumerate(album["tracks"], start=1):
-            path = f"demo://audio/{album['art']}/{index}"
-            media_id = hub.media.get_or_create(
-                path, title=title, kind="audio", artist=album["artist"],
-                album=album["album"], track=index, disc=1,
-                duration_sec=duration, artwork=album["art"], year=album["year"],
-                is_demo=1)
-            if index in (1, 3):
-                hub.watch.save(media_id, duration * (0.25 + index * 0.08), duration)
-    tab = hub.playlists.tabs()[0]
-    for media_id in media_ids[:3]:
-        if not hub.db.one("SELECT id FROM playlist_items WHERE playlist_id=? AND media_id=?",
-                          (tab["id"], media_id)):
-            hub.playlists.add(int(tab["id"]), media_id)
-    for media_id in media_ids[1:4]:
-        hub.queue.add(media_id)
-    hub.db.execute("UPDATE settings SET value='8' WHERE key='resume_autodismiss'")
-    log.info("Seeded demo library")
-
-
-def demo_home_labels() -> dict[str, str]:
-    now = time.localtime()
-    hour = now.tm_hour
-    greeting = "Good morning" if hour < 12 else ("Good afternoon" if hour < 18 else "Good evening")
-    return {"greeting": greeting, "date": time.strftime("%A, %d %B")}
 
 
 def human_duration(seconds: float) -> str:

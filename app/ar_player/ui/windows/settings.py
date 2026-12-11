@@ -19,13 +19,22 @@ from ...constants import (ACCENTS, APP_NAME, CACHE_DIR, DATA_DIR, HDR_MODES,
                           THEMES, VIZ_MODES, ffmpeg_available, install_hint,
                           libmpv_available)
 from ...db.repositories import RepositoryHub
-from ...i18n import LANGUAGES, set_language, tr, translator
+from ...i18n import (LANGUAGES, set_language, tr, translate_widget_tree,
+                    translator)
 from ...services import thumbnails
 from ...ui.theme import theme
 from ..theme.icons import IconFactory, emblem_pixmap
 from ..widgets.common import Divider, IconButton, SwitchToggle
 from ..widgets.equalizer import EqualizerWidget
 from .dialogs import AddStreamDialog, ConfirmDialog, DragBar, FramedDialog
+
+
+class _TranslatedFormLayout(QFormLayout):
+    def addRow(self, *args) -> None:
+        if args and isinstance(args[0], str):
+            args = (tr(args[0]), *args[1:])
+        super().addRow(*args)
+
 
 CATEGORIES = [
     ("general", "App", "General", "Startup, language, idle behaviour", "home"),
@@ -66,8 +75,13 @@ class SettingsWindow(QDialog):
         self._pages: dict[str, QWidget] = {}
         self._categories: list[tuple[str, str, str, str, str]] = CATEGORIES
         self._field_labels: dict[str, list[str]] = {}
+        self._active_category = "general"
         self._build()
         self._select("general")
+        self.setLayoutDirection(
+            Qt.LayoutDirection.RightToLeft if translator().is_rtl
+            else Qt.LayoutDirection.LeftToRight)
+        translate_widget_tree(self)
 
     # ------------------------------------------------------------------
     def _build(self) -> None:
@@ -85,14 +99,15 @@ class SettingsWindow(QDialog):
         emblem = QLabel()
         emblem.setPixmap(emblem_pixmap(22))
         header_layout.addWidget(emblem)
-        brand = QLabel(f"{APP_NAME}  ·  Settings")
+        brand = QLabel(tr(f"{APP_NAME}  ·  Settings",
+                          f"{APP_NAME}  ·  Settings"))
         brand.setObjectName("H3")
         header_layout.addWidget(brand)
         header_layout.addStretch(1)
-        version = QLabel("Changes apply instantly")
+        version = QLabel(tr("Changes apply instantly", "Changes apply instantly"))
         version.setObjectName("Tiny")
         header_layout.addWidget(version)
-        close = IconButton("close", 13, "Close settings")
+        close = IconButton("close", 13, tr("Close settings", "Close settings"))
         close.clicked.connect(self.accept)
         header_layout.addWidget(close)
         outer.addWidget(header)
@@ -111,7 +126,7 @@ class SettingsWindow(QDialog):
         rail_layout.setSpacing(8)
         self.search = QLineEdit()
         self.search.setObjectName("SearchBar")
-        self.search.setPlaceholderText("Search settings…")
+        self.search.setPlaceholderText(tr("Search settings…", "Search settings…"))
         self.search.setClearButtonEnabled(True)
         self.search.addAction(IconFactory.icon("search", 13, t.muted, t.accent),
                               QLineEdit.ActionPosition.LeadingPosition)
@@ -130,7 +145,7 @@ class SettingsWindow(QDialog):
         right_layout = QVBoxLayout(right)
         right_layout.setContentsMargins(24, 16, 24, 14)
         right_layout.setSpacing(6)
-        self.page_title = QLabel("General")
+        self.page_title = QLabel(tr("General", "General"))
         self.page_title.setObjectName("H1")
         right_layout.addWidget(self.page_title)
         self.page_subtitle = QLabel("")
@@ -140,10 +155,11 @@ class SettingsWindow(QDialog):
         self.stack = QStackedWidget()
         right_layout.addWidget(self.stack, 1)
         footer = QHBoxLayout()
-        self.applied = QLabel("Settings are written to the local database as you change them.")
+        self.applied = QLabel(tr("Settings are written to the local database as you change them.",
+                                 "Settings are written to the local database as you change them."))
         self.applied.setObjectName("Tiny")
         footer.addWidget(self.applied, 1)
-        done = QPushButton("Done")
+        done = QPushButton(tr("Done", "Done"))
         done.setProperty("variant", "primary")
         done.setCursor(Qt.CursorShape.PointingHandCursor)
         done.clicked.connect(self.accept)
@@ -161,7 +177,7 @@ class SettingsWindow(QDialog):
         last_group = ""
         for key, group, title, _desc, icon in self._categories:
             if group != last_group:
-                header_item = QListWidgetItem(group.upper())
+                header_item = QListWidgetItem(tr(group, group).upper())
                 header_item.setFlags(Qt.ItemFlag.NoItemFlags)
                 header_item.setForeground(QColor(theme().muted))
                 font = header_item.font()
@@ -170,7 +186,8 @@ class SettingsWindow(QDialog):
                 header_item.setFont(font)
                 self.list.addItem(header_item)
                 last_group = group
-            item = QListWidgetItem(IconFactory.icon(icon, 15, theme().muted, theme().accent), title)
+            item = QListWidgetItem(
+                IconFactory.icon(icon, 15, theme().muted, theme().accent), tr(title, title))
             item.setData(Qt.ItemDataRole.UserRole, key)
             self.list.addItem(item)
         self.list.currentItemChanged.connect(self._on_select)
@@ -183,10 +200,11 @@ class SettingsWindow(QDialog):
             self._select(key)
 
     def _select(self, key: str) -> None:
+        self._active_category = key
         for category, _group, title, desc, _icon in self._categories:
             if category == key:
-                self.page_title.setText(title)
-                self.page_subtitle.setText(desc)
+                self.page_title.setText(tr(title, title))
+                self.page_subtitle.setText(tr(desc, desc))
                 break
         page = self._pages.get(key)
         if page is not None:
@@ -223,22 +241,23 @@ class SettingsWindow(QDialog):
         layout.setContentsMargins(16, 12, 16, 14)
         layout.setSpacing(7)
         if title:
-            label = QLabel(title)
+            label = QLabel(tr(title, title))
             label.setObjectName("SectionHeader")
             layout.addWidget(label)
         return box, layout
 
     def _form_panel(self, title: str = "") -> tuple[QWidget, QFormLayout, QVBoxLayout]:
         box, outer = self._panel(title)
-        form = QFormLayout()
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
+        form = _TranslatedFormLayout()
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight if translator().is_rtl
+                               else Qt.AlignmentFlag.AlignLeft)
         form.setHorizontalSpacing(18)
         form.setVerticalSpacing(8)
         outer.addLayout(form)
         return box, form, outer
 
     def _hint(self, text: str) -> QLabel:
-        label = QLabel(text)
+        label = QLabel(tr(text, text))
         label.setObjectName("Tiny")
         label.setWordWrap(True)
         return label
@@ -254,10 +273,11 @@ class SettingsWindow(QDialog):
         row = QHBoxLayout(holder)
         row.setContentsMargins(0, 2, 0, 2)
         row.setSpacing(10)
-        switch = SwitchToggle(label, self.hub.settings.get_bool(key, default))
+        translated_label = tr(label, label)
+        switch = SwitchToggle(translated_label, self.hub.settings.get_bool(key, default))
         switch.toggled.connect(lambda value, k=key: self._save(k, int(value)))
         row.addWidget(switch)
-        text = QLabel(label)
+        text = QLabel(translated_label)
         text.setObjectName("Muted")
         text.setWordWrap(True)
         row.addWidget(text, 1)
@@ -267,7 +287,8 @@ class SettingsWindow(QDialog):
                labels: list[str] | None = None) -> QComboBox:
         combo = QComboBox()
         for index, option in enumerate(options):
-            combo.addItem(labels[index] if labels and index < len(labels) else option, option)
+            label = labels[index] if labels and index < len(labels) else option
+            combo.addItem(tr(label, label), option)
         current = self.hub.settings.get(key, default or (options[0] if options else ""))
         pos = combo.findData(current)
         combo.setCurrentIndex(max(0, pos))
@@ -288,7 +309,9 @@ class SettingsWindow(QDialog):
 
     def _save(self, key: str, value) -> None:
         self.hub.settings.set(key, value)
-        self.applied.setText(f"Saved  ·  {key.replace('_', ' ')}")
+        self.applied.setText(
+            tr("Saved", "Saved") + "  ·  " + tr(key.replace("_", " "),
+                                               key.replace("_", " ")))
         self.applied.setStyleSheet(f"color:{theme().accent};")
 
     def _page(self, key: str) -> tuple[QWidget, QScrollArea, QVBoxLayout]:
@@ -501,12 +524,12 @@ class SettingsWindow(QDialog):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.hub.db.execute("DELETE FROM watch_history")
             self.hub.db.execute("UPDATE playlist_items SET watch_position=0, watch_percent=0")
-            self.applied.setText("Watch history cleared.")
+            self.applied.setText(tr("Watch history cleared.", "Watch history cleared."))
             self.libraryChanged.emit()
 
     def _clear_thumbs(self) -> None:
         count = thumbnails.clear_cache() if hasattr(thumbnails, "clear_cache") else 0
-        self.applied.setText("Thumbnail cache cleared.")
+        self.applied.setText(tr("Thumbnail cache cleared.", "Thumbnail cache cleared."))
         self.applied.setStyleSheet(f"color:{theme().accent};")
 
     def _open_data(self) -> None:
@@ -523,7 +546,7 @@ class SettingsWindow(QDialog):
         from ...db.repositories.settings import DEFAULT_SETTINGS
         for key, value in DEFAULT_SETTINGS.items():
             self.hub.settings.set(key, value)
-        self.applied.setText("Settings restored.")
+        self.applied.setText(tr("Settings restored.", "Settings restored."))
         self.themeChanged.emit()
         self.libraryChanged.emit()
 
@@ -606,11 +629,12 @@ class SettingsWindow(QDialog):
     def _apply_profile(self, name: str) -> None:
         self.hub.settings.apply_profile(name)
         if hasattr(self, "profile_hint"):
-            self.profile_hint.setText(f"Profile: {name}")
+            self.profile_hint.setText(tr("Profile: ", "Profile: ") + name)
         self.profileApplied.emit(name)
         self._refresh_profiles()
         self._restyle_self()
-        self.applied.setText(f"Profile “{name}” applied.")
+        self.applied.setText(tr("Profile “{name}” applied.",
+                                "Profile “{name}” applied.").format(name=name))
 
     def _new_profile(self) -> None:
         from PyQt6.QtWidgets import QInputDialog
@@ -829,11 +853,9 @@ class SettingsWindow(QDialog):
         form.addRow("Library layout", self._combo("library_view", ["grid", "list"], "grid",
                                                   ["Grid view", "List view"]))
         form.addRow("Thumbnail cache", self._spin("thumbnail_cache_mb", 100, 4000, " MB", 500, 50))
-        form.addRow("Show demo content", self._check("show_demo", "Keep first-run demo library",
-                                                     True))
         self._add(layout, box2)
         self._register("library", "folder", "index", "rescan", "cache", "thumbnail",
-                       "grid", "list", "demo")
+                       "grid", "list")
 
     def _refresh_roots(self) -> None:
         while self.roots_layout.count():
@@ -871,7 +893,8 @@ class SettingsWindow(QDialog):
 
     def _rescan(self) -> None:
         self.libraryChanged.emit()
-        self.applied.setText("Library scan queued in the background.")
+        self.applied.setText(tr("Library scan queued in the background.",
+                                "Library scan queued in the background."))
         self.applied.setStyleSheet(f"color:{theme().accent};")
 
     def _build_network(self) -> None:
@@ -881,7 +904,10 @@ class SettingsWindow(QDialog):
         self.source_count.setObjectName("Muted")
         sources = self.hub.db.query("SELECT COUNT(*) AS n FROM iptv_sources")[0]["n"]
         channels = self.hub.db.query("SELECT COUNT(*) AS n FROM iptv_channels")[0]["n"]
-        self.source_count.setText(f"{sources} sources  ·  {channels} channels cached")
+        self.source_count.setText(
+            tr("{sources} sources  ·  {channels} channels cached",
+               "{sources} sources  ·  {channels} channels cached").format(
+                   sources=sources, channels=channels))
         outer.insertWidget(0, self.source_count)
         add = QPushButton("  Add network stream…")
         add.setProperty("variant", "outline")
@@ -904,7 +930,8 @@ class SettingsWindow(QDialog):
     def _add_stream(self) -> None:
         dialog = AddStreamDialog(self.hub, self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
-            self.source_count.setText("Source added. Open Network in the library.")
+            self.source_count.setText(tr("Source added. Open Network in the library.",
+                                         "Source added. Open Network in the library."))
             self.libraryChanged.emit()
 
     def _build_performance(self) -> None:
@@ -996,11 +1023,14 @@ class SettingsWindow(QDialog):
     def _screenshot(self) -> None:
         from ...services.screenshots import save_screenshot
         path = save_screenshot(self.controller, self.hub.settings.get("screenshot_dir") or None)
-        self.applied.setText(f"Screenshot saved: {path.name}" if path else "Screenshot failed.")
+        message = (tr("Screenshot saved: {name}", "Screenshot saved: {name}").format(
+            name=path.name) if path else tr("Screenshot failed.", "Screenshot failed."))
+        self.applied.setText(message)
         self.applied.setStyleSheet(f"color:{theme().accent};")
 
     def _record(self) -> None:
-        self.applied.setText("Use Alt+C during playback to start or stop a clip.")
+        self.applied.setText(tr("Use Alt+C during playback to start or stop a clip.",
+                                "Use Alt+C during playback to start or stop a clip."))
         self.applied.setStyleSheet(f"color:{theme().accent};")
 
     def _build_extensions(self) -> None:

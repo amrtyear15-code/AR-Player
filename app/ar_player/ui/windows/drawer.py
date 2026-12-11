@@ -218,7 +218,7 @@ class LibraryDrawer(QWidget):
     def set_media(self, media: dict) -> None:
         self._media = dict(media or {})
         ps = str(self._media.get("path") or "")
-        if ps and not ps.startswith("demo://"):
+        if ps:
             fd = Path(ps).parent
             tr = [(fd.parent.name, f"dir:{fd.parent}")] if fd.parent.name not in ("", "/") else []
             tr.append((fd.name or "Folder", f"dir:{fd}"))
@@ -370,7 +370,7 @@ class LibraryDrawer(QWidget):
     def _add_item(self, d: dict) -> None:
         disp = dict(d)
         ps = str(disp.get("path") or "")
-        if ps and not ps.startswith("demo://"):
+        if ps:
             disp["title"] = Path(ps).name
         elif disp.get("season") is not None and disp.get("episode") is not None:
             disp["title"] = f"{int(disp['season']):02d}x{int(disp['episode']):02d}  {disp['title']}"
@@ -414,7 +414,7 @@ class LibraryDrawer(QWidget):
             seen = []
             for m in vids + auds:
                 p = str(m.get("path") or "")
-                if p and not p.startswith("demo://") and Path(p).parent not in seen and Path(p).parent.is_dir():
+                if p and Path(p).parent not in seen and Path(p).parent.is_dir():
                     seen.append(Path(p).parent)
             for fd in seen[:3]:
                 tile = _SidebarTile("folder", fd.name)
@@ -429,7 +429,7 @@ class LibraryDrawer(QWidget):
                 fds, sers = {}, {}
                 for v in vids:
                     p = str(v.get("path") or "")
-                    if p and not p.startswith("demo://"): fds.setdefault(Path(p).parent, []).append(v)
+                    if p: fds.setdefault(Path(p).parent, []).append(v)
                     else: sers.setdefault(str(v.get("series") or "Films"), []).append(v)
                 for fd in sorted(fds, key=lambda x: x.name.lower()):
                     if not needle or needle in fd.name.lower():

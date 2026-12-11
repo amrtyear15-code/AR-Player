@@ -17,7 +17,7 @@ from .core.events import EventBus
 from .core.player import PlayerController
 from .db.repositories import RepositoryHub
 from .db.schema import Database
-from .i18n import Translator
+from .i18n import Translator, set_language as set_global_language
 from .services.library_indexer import LibraryIndexer
 from .services.mpris import MprisService
 from .ui.theme import ThemeTokens, set_active_theme
@@ -59,6 +59,7 @@ class AppContext(QObject):
         indexer.progress.connect(lambda text: events.status.emit(text, ""))
         language = hub.settings.get("language", "en") or "en"
         translator = Translator(language)
+        set_global_language(language)
         mpris = MprisService(controller) if with_mpris else None
         return cls(hub, controller, events, indexer, translator, mpris, parent)
 
@@ -91,6 +92,7 @@ class AppContext(QObject):
         code = code if code in ("en", "ar") else "en"
         self.hub.settings.set("language", code)
         self.translator.set_language(code)
+        set_global_language(code)
         self.apply_theme()
         self.languageChanged.emit(code)
 

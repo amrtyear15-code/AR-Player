@@ -18,6 +18,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from ...i18n import translate_widget_tree, translator
 from ..theme import theme
 from ..theme.icons import IconFactory
 from ..widgets.common import IconButton, clock
@@ -127,6 +128,10 @@ class BottomBar(QWidget):
 
         self._build_controls()
         self._load_layout()
+        if translator().is_rtl:
+            self.drawer_button.set_icon_name("sidebar_right")
+        self.seekbar.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        translate_widget_tree(self)
 
     # -- Overlay & Real Video Frame Preview -----------------------------
     def attach_overlay(self, overlay_parent: QWidget) -> None:
@@ -140,7 +145,7 @@ class BottomBar(QWidget):
         key = (path, bucket)
         if key in self._preview_cache or key in self._preview_pending:
             return
-        if not path or path.startswith("demo://") or not Path(path).is_file():
+        if not path or not Path(path).is_file():
             return
         self._preview_pending.add(key)
 
@@ -593,6 +598,7 @@ class BottomBar(QWidget):
         act_inline.setChecked("seekbar" in self._bottom_order)
         act_inline.triggered.connect(self.toggle_seekbar_slot)
 
+        translate_widget_tree(menu)
         menu.exec(event.globalPos())
 
     def paintEvent(self, event) -> None:
@@ -655,7 +661,8 @@ class BottomBar(QWidget):
 
     def set_media(self, media: dict) -> None:
         self._media = dict(media or {})
-        title = str(self._media.get("title") or "Nothing playing")
+        title = str(self._media.get("title") or
+                    translator().t("Nothing playing", "Nothing playing"))
         fm = self.media_title_lbl.fontMetrics()
         self.media_title_lbl.setText(fm.elidedText(title, Qt.TextElideMode.ElideRight, 200))
         season = self._media.get("season")

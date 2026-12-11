@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLay
 from ...constants import HDR_MODES
 from ...core.player import PlayerController
 from ...db.repositories import RepositoryHub
+from ...i18n import translate_widget_tree, translator
 from ...services.subtitles import Cue, load_subtitle, shift_cues, save_srt
 from ..theme import theme
 from ..theme.icons import IconFactory
@@ -167,6 +168,7 @@ class RightSidebar(QWidget):
         self.stack.addWidget(self._build_studio_tab())
         self.set_tab(0)
         self.refresh_all()
+        translate_widget_tree(self)
 
     # ------------------------------------------------------------------
     # Queue & playlists
@@ -251,11 +253,16 @@ class RightSidebar(QWidget):
             hint = QLabel("Queue is empty. Drag a card here or use the + on a thumbnail.")
             hint.setObjectName("Tiny")
             hint.setWordWrap(True)
+            translate_widget_tree(hint)
             self.queue_list.addWidget(hint)
         self.queue_list.addStretch(1)
         total = self.hub.queue.total_duration()
-        self.queue_label.setText(f"Queue · {len(self._queue_rows)}")
-        self.queue_meta.setText(f"{len(self._queue_rows)} items  ·  {clock(total)}")
+        self.queue_label.setText(translator().t("Queue · {count}", "Queue · {count}").format(
+            count=len(self._queue_rows)))
+        self.queue_meta.setText(
+            translator().t("{count} items  ·  {duration}",
+                            "{count} items  ·  {duration}").format(
+                                count=len(self._queue_rows), duration=clock(total)))
         self._refresh_playlist()
         self.refresh_tabs()
 
@@ -274,6 +281,7 @@ class RightSidebar(QWidget):
             hint = QLabel("This playlist is empty. Add media from the library.")
             hint.setObjectName("Tiny")
             hint.setWordWrap(True)
+            translate_widget_tree(hint)
             self.playlist_list.addWidget(hint)
         self.playlist_list.addStretch(1)
 
@@ -315,6 +323,7 @@ class RightSidebar(QWidget):
         menu = QMenu(self)
         play = menu.addAction("Play now")
         remove = menu.addAction("Remove from queue")
+        translate_widget_tree(menu)
         chosen = menu.exec(position)
         if chosen is play:
             self.playMedia.emit(row)
@@ -327,6 +336,7 @@ class RightSidebar(QWidget):
         menu = QMenu(self)
         play = menu.addAction("Play now")
         remove = menu.addAction("Remove from playlist")
+        translate_widget_tree(menu)
         chosen = menu.exec(position)
         if chosen is play:
             self.playMedia.emit(row)
@@ -399,9 +409,11 @@ class RightSidebar(QWidget):
         if not self._chapters:
             hint = QLabel("No embedded chapters. Add bookmarks instead.")
             hint.setObjectName("Tiny")
+            translate_widget_tree(hint)
             self.chapters_list.addWidget(hint)
         self.chapters_list.addStretch(1)
-        self.chapter_count.setText(f"{len(self._chapters)} marks")
+        self.chapter_count.setText(translator().t("{count} marks", "{count} marks").format(
+            count=len(self._chapters)))
         self.refresh_bookmarks()
 
     def refresh_bookmarks(self) -> None:
@@ -423,6 +435,7 @@ class RightSidebar(QWidget):
         if not marks:
             hint = QLabel("Press P at any moment to save a bookmark.")
             hint.setObjectName("Tiny")
+            translate_widget_tree(hint)
             self.bookmarks_list.addWidget(hint)
 
     def add_bookmark(self) -> None:
@@ -438,6 +451,7 @@ class RightSidebar(QWidget):
     def _bookmark_menu(self, mark: dict, button: QPushButton) -> None:
         menu = QMenu(self)
         remove = menu.addAction("Remove bookmark")
+        translate_widget_tree(menu)
         chosen = menu.exec(button.mapToGlobal(QPoint(0, button.height())))
         if chosen is remove:
             self.hub.bookmarks.remove(int(mark["id"]))
@@ -1024,6 +1038,7 @@ class RightSidebar(QWidget):
         self.refresh_queue()
         self.refresh_chapters()
         self.set_media(self._media)
+        translate_widget_tree(self)
 
     def update_position(self, position: float) -> None:
         if self.timeline.isVisible():

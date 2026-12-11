@@ -25,28 +25,6 @@ except Exception as exc:  # pragma: no cover
     log.info("python-mpv unavailable: %s", exc)
 
 
-DEMO_CHAPTERS = [
-    {"title": "Cold Open", "start": 0.0, "end": 178.0},
-    {"title": "The Lighthouse", "start": 178.0, "end": 520.0},
-    {"title": "Low Tide", "start": 520.0, "end": 905.0},
-    {"title": "Signal Fire", "start": 905.0, "end": 1150.0},
-    {"title": "End Credits", "start": 1150.0, "end": 1540.0},
-]
-
-DEMO_TRACKS = {
-    "audio": [
-        {"id": 1, "title": "English 5.1", "language": "eng", "selected": True},
-        {"id": 2, "title": "English Stereo", "language": "eng", "selected": False},
-        {"id": 3, "title": "Director's Commentary", "language": "eng", "selected": False},
-    ],
-    "subtitle": [
-        {"id": 0, "title": "Off", "language": "", "external": False, "selected": True},
-        {"id": 1, "title": "English", "language": "eng", "external": False, "selected": False},
-        {"id": 2, "title": "العربية", "language": "ara", "external": True, "selected": False},
-    ],
-}
-
-
 class PlayerController(QObject):
     positionChanged = pyqtSignal(float)
     durationChanged = pyqtSignal(float)
@@ -196,34 +174,22 @@ class PlayerController(QObject):
     def load_media(self, media: dict, autoplay: bool = True,
                    start_at: float | None = None) -> None:
         self.media = dict(media)
-        self.duration = float(media.get("duration_sec") or 0) or (1540.0 if media.get("is_demo") else 0.0)
+        self.duration = float(media.get("duration_sec") or 0)
         self.position = float(start_at if start_at is not None else media.get("position_sec") or 0)
-        demo = bool(media.get("is_demo"))
-        self.chapters = [dict(c) for c in DEMO_CHAPTERS] if demo else []
-        self.audio_tracks = [dict(t) for t in DEMO_TRACKS["audio"]] if demo else [
+        self.chapters = []
+        self.audio_tracks = [
             {"id": 1, "title": "Default audio", "language": "und", "selected": True}]
-        self.subtitle_tracks = [dict(t) for t in DEMO_TRACKS["subtitle"]] if demo else [
+        self.subtitle_tracks = [
             {"id": 0, "title": "Off", "language": "", "external": False, "selected": True}]
         path = str(media.get("path") or "")
         if self.is_real:
-            if path and not path.startswith("demo://"):
+            if path:
                 try:  # pragma: no cover
                     self.mpv.start = str(float(start_at)) if start_at else "none"
                     self.mpv.pause = not autoplay
                     self.mpv.loadfile(path, "replace")
                 except Exception as exc:
                     self.error.emit(str(exc))
-            else:
-                try:  # pragma: no cover
-                    self.mpv.command("stop")
-                except Exception:
-                    pass
-        if path.startswith("demo://"):
-            try:
-                from ..services.thumbnails import demo_chapter_marks
-                self.chapters = demo_chapter_marks(self.duration)
-            except Exception:
-                pass
         self.mediaLoaded.emit(self.media)
         self.durationChanged.emit(self.duration)
         self.positionChanged.emit(self.position)
@@ -517,7 +483,7 @@ class PlayerController(QObject):
         if self.paused:
             return
         path = str(self.media.get("path") or "")
-        if not self.is_real or not path or path.startswith("demo://"):
+        if not self.is_real or not path:
             self.position += 0.1 * self.speed
             if self.duration and self.position >= self.duration:
                 self.position = self.duration
