@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PyQt6.QtCore import (QEasingCurve, QPointF, QPropertyAnimation, QRectF, Qt,
                           pyqtProperty, pyqtSignal)
-from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPen
+from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPen, QRadialGradient
 from PyQt6.QtWidgets import QWidget
 
 from ..theme import theme
@@ -57,7 +57,7 @@ class SeekBar(QWidget):
                   bookmarks: list[float] | None = None,
                   peaks: list[float] | None = None) -> None:
         self.duration = max(0.0, duration)
-        self.chapters = chapters or []
+        self.set_chapters(chapters or [])
         self.bookmarks = bookmarks or []
         self.peaks = peaks or []
         self.update()
@@ -69,7 +69,17 @@ class SeekBar(QWidget):
         self.update()
 
     def set_chapters(self, chapters: list[dict]) -> None:
-        self.chapters = chapters or []
+        ordered = sorted((dict(chapter) for chapter in chapters),
+                         key=lambda item: float(item.get("start", 0)))
+        for index, chapter in enumerate(ordered):
+            start = max(0.0, float(chapter.get("start", 0)))
+            end = float(chapter.get("end", 0) or 0)
+            if end <= start:
+                end = (float(ordered[index + 1].get("start", self.duration))
+                       if index + 1 < len(ordered) else self.duration)
+            chapter["start"] = start
+            chapter["end"] = max(start, end)
+        self.chapters = ordered
         self.update()
 
     def set_bookmarks(self, marks: list[float]) -> None:
@@ -90,7 +100,8 @@ class SeekBar(QWidget):
         for i, chapter in enumerate(self.chapters):
             start = float(chapter.get("start", 0))
             end = float(chapter.get("end", self.duration))
-            if start <= t <= end:
+            if start <= t < end or (i == len(self.chapters) - 1
+                                    and start <= t <= end):
                 return i
         return len(self.chapters) - 1
 
@@ -132,6 +143,8 @@ class SeekBar(QWidget):
         segment = self._segment_at(x)
         if segment != self._hover_segment:
             self._hover_segment = segment
+            self.update()
+        elif self.show_waveform:
             self.update()
         if self.duration > 0:
             self.hoverTime.emit(self._time_at(x), int(x), int(event.position().y()))
@@ -182,6 +195,16 @@ class SeekBar(QWidget):
                 bh = max(4.0, amp * (h - 6.0))
                 painter.setBrush(QColor(tokens.accent) if px <= knob_x else QColor("#555555"))
                 painter.drawRoundedRect(QRectF(px, cy - bh / 2, 1.8, bh), 0.9, 0.9)
+            if self._hovering:
+                glow = QRadialGradient(QPointF(self._hover_x, cy), 42)
+                accent_glow = QColor(tokens.accent)
+                accent_glow.setAlpha(50)
+                no_glow = QColor(tokens.accent)
+                no_glow.setAlpha(0)
+                glow.setColorAt(0, accent_glow)
+                glow.setColorAt(1, no_glow)
+                painter.setBrush(glow)
+                painter.drawEllipse(QPointF(self._hover_x, cy), 42, 15)
             # Playhead vertical pill
             painter.setBrush(QColor("#F2F2F2"))
             painter.drawRoundedRect(QRectF(max(left, min(right - 3, knob_x - 1.5)), cy - 9, 3.0, 18.0), 1.5, 1.5)

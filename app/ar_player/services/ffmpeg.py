@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -41,27 +42,60 @@ def probe_media(path: str | Path) -> dict:
         log.debug("ffprobe failed for %s: %s", path, exc)
         return {}
     info: dict = {"duration": 0.0, "width": 0, "height": 0, "bitrate": 0,
-                  "codec": "", "audio_codec": "", "fps": 0.0, "kind": "video",
-                  "chapters": []}
+                  "codec": "", "video_codec": "", "video_bitrate": 0,
+                  "aspect_ratio": "", "audio_codec": "", "audio_bitrate": 0,
+                  "sample_rate": 0, "channels": 0, "channel_layout": "",
+                  "fps": 0.0, "format_name": "", "format_long_name": "",
+                  "subtitle_tracks": [], "kind": "video", "chapters": []}
     fmt = data.get("format", {})
     try:
         info["duration"] = float(fmt.get("duration") or 0)
         info["bitrate"] = int(float(fmt.get("bit_rate") or 0))
     except (TypeError, ValueError):
         pass
+    info["format_name"] = str(fmt.get("format_name") or "")
+    info["format_long_name"] = str(fmt.get("format_long_name") or "")
     for stream in data.get("streams", []):
         if stream.get("codec_type") == "video" and not info["codec"]:
             info["codec"] = stream.get("codec_name", "")
-            info["width"] = int(stream.get("width") or 0)
-            info["height"] = int(stream.get("height") or 0)
-            rate = stream.get("avg_frame_rate", "0/1")
+            info["video_codec"] = info["codec"]
             try:
-                num, den = rate.split("/")
-                info["fps"] = round(float(num) / float(den), 3) if float(den) else 0.0
+                info["width"] = int(stream.get("width") or 0)
+                info["height"] = int(stream.get("height") or 0)
+                info["video_bitrate"] = int(float(stream.get("bit_rate") or 0))
             except Exception:
-                info["fps"] = 0.0
+                pass
+            aspect = str(stream.get("display_aspect_ratio") or "")
+            if not aspect or aspect == "N/A":
+                width, height = info["width"], info["height"]
+                if width and height:
+                    divisor = math.gcd(width, height)
+                    aspect = f"{width // divisor}:{height // divisor}"
+            info["aspect_ratio"] = aspect
+            for rate in (stream.get("avg_frame_rate"), stream.get("r_frame_rate")):
+                try:
+                    numerator, denominator = str(rate or "0/1").split("/")
+                    if float(denominator):
+                        info["fps"] = round(float(numerator) / float(denominator), 3)
+                        break
+                except (ValueError, ZeroDivisionError):
+                    continue
         elif stream.get("codec_type") == "audio" and not info["audio_codec"]:
             info["audio_codec"] = stream.get("codec_name", "")
+            try:
+                info["sample_rate"] = int(stream.get("sample_rate") or 0)
+                info["channels"] = int(stream.get("channels") or 0)
+                info["audio_bitrate"] = int(float(stream.get("bit_rate") or 0))
+            except (TypeError, ValueError):
+                pass
+            info["channel_layout"] = str(stream.get("channel_layout") or "")
+        elif stream.get("codec_type") == "subtitle":
+            tags = stream.get("tags") or {}
+            info["subtitle_tracks"].append({
+                "codec": str(stream.get("codec_name") or ""),
+                "title": str(tags.get("title") or ""),
+                "language": str(tags.get("language") or ""),
+            })
     if not info["width"]:
         info["kind"] = "audio"
     info["chapters"] = probe_chapters(path)

@@ -21,33 +21,26 @@ from PyQt6.QtWidgets import (
 from ...i18n import translate_widget_tree, translator
 from ..theme import theme
 from ..theme.icons import IconFactory
-from ..widgets.common import IconButton, clock
+from ..widgets.common import IconButton, clock, exec_menu_at
 from ..widgets.seekbar import SeekBar
 from ..widgets.thumb_card import ThumbCard
 from ..widgets.volume_cone import VolumeCone
 
-DEFAULT_TOP_ORDER = [
-    "time_left",
-    "seekbar",
-    "time_right",
-]
+DEFAULT_TOP_ORDER: list[str] = []
 
 DEFAULT_BOTTOM_ORDER = [
-    "drawer",
-    "media_title",
-    "spacer",
     "prev",
     "play",
     "next",
-    "spacer_2",
+    "time_left",
+    "seekbar",
+    "time_right",
     "mute",
     "volume_cone",
-    "speed",
-    "sep_2",
-    "subtitles",
     "audio",
+    "subtitles",
+    "settings",
     "sidebar",
-    "fullscreen",
 ]
 
 
@@ -91,6 +84,7 @@ class BottomBar(QWidget):
         self._position = 0.0
         self._duration = 0.0
         self._media: dict = {}
+        self._audio_only = False
         self._is_fullscreen = False
         self._base_seekbar_thickness = 8
         self._base_seekbar_width = 340
@@ -180,19 +174,37 @@ class BottomBar(QWidget):
             return
         self._last_hover_sec = sec
         self._last_hover_x = x
+        audio_only = self._audio_only or self._media.get("kind") == "audio"
+        self.thumb_card.set_compact(audio_only)
         chapter_title = ""
-        for ch in self.seekbar.chapters:
-            if float(ch.get("start", 0)) <= sec <= float(ch.get("end", self._duration)):
-                chapter_title = str(ch.get("title") or "")
+        for index, ch in enumerate(self.seekbar.chapters):
+            start = float(ch.get("start", 0))
+            end = float(ch.get("end", self._duration))
+            covers_time = (start <= sec < end or
+                           (index == len(self.seekbar.chapters) - 1
+                            and start <= sec <= end))
+            if covers_time:
+                title = str(ch.get("title") or "").strip()
+                if title:
+                    if title.lower().startswith("chapter "):
+                        chapter_title = title
+                    else:
+                        chapter_title = translator().t(
+                            "Chapter {number} · {title}",
+                            "Chapter {number} · {title}").format(
+                                number=index + 1, title=title)
                 break
         path = str(self._media.get("path") or "")
         bucket = int(sec // 5)
-        frame = self._preview_cache.get((path, bucket))
-        if frame is None:
-            self._request_preview_frame(path, bucket, sec)
+        frame = None
+        if not audio_only:
+            frame = self._preview_cache.get((path, bucket))
+            if frame is None:
+                self._request_preview_frame(path, bucket, sec)
         global_pos = self.seekbar.mapTo(self.thumb_card.parentWidget(), QPoint(x, 0))
         seed = str(self._media.get("artwork") or self._media.get("series") or "harbour")
-        self.thumb_card.show_at(sec, chapter_title, global_pos.x(), global_pos.y(), seed=seed, frame=frame)
+        self.thumb_card.show_at(sec, "" if audio_only else chapter_title,
+                                global_pos.x(), global_pos.y(), seed=seed, frame=frame)
 
     # -- Control Registry -----------------------------------------------
     def _build_controls(self) -> None:
@@ -344,15 +356,19 @@ class BottomBar(QWidget):
         return self._flip_rows
 
     def toggle_seekbar_slot(self) -> None:
-        if "seekbar" in self._top_order:
-            self._top_order.remove("seekbar")
-            if "seekbar" not in self._bottom_order:
-                insert_pos = self._bottom_order.index("spacer") if "spacer" in self._bottom_order else len(self._bottom_order)
-                self._bottom_order.insert(insert_pos, "seekbar")
+        self.set_two_row_layout("seekbar" not in self._top_order)
+
+    def set_two_row_layout(self, enabled: bool) -> None:
+        controls = ("time_left", "seekbar", "time_right")
+        if enabled:
+            for key in controls:
+                self._remove_from_all(key)
+            self._top_order.extend(controls)
         else:
-            if "seekbar" in self._bottom_order:
-                self._bottom_order.remove("seekbar")
-            self._top_order.insert(0, "seekbar")
+            for key in controls:
+                self._remove_from_all(key)
+            index = self._bottom_order.index("next") + 1 if "next" in self._bottom_order else 0
+            self._bottom_order[index:index] = controls
         self._save_layout()
         self._rebuild_rows()
 
@@ -414,16 +430,21 @@ class BottomBar(QWidget):
         self._clear_box(self._top_row)
         self._clear_box(self._btn_row)
 
-        # Remove both layouts then re-insert according to _flip_rows
+        # Reinsert only active rows so the compact layout remains a true single row.
         self._root_layout.removeItem(self._top_row)
         self._root_layout.removeItem(self._btn_row)
 
-        if self._flip_rows:
-            self._root_layout.addLayout(self._btn_row)
-            self._root_layout.addLayout(self._top_row)
-        else:
-            self._root_layout.addLayout(self._top_row)
-            self._root_layout.addLayout(self._btn_row)
+        rows = ([(self._btn_row, self._bottom_order),
+                 (self._top_row, self._top_order)] if self._flip_rows else
+                [(self._top_row, self._top_order),
+                 (self._btn_row, self._bottom_order)])
+        for box, order in rows:
+            if order or (self._customize_mode and box is self._top_row):
+                self._root_layout.addLayout(box)
+                if self._customize_mode and box is self._top_row and not order:
+                    box.addItem(QSpacerItem(
+                        20, 26, QSizePolicy.Policy.Expanding,
+                        QSizePolicy.Policy.Fixed))
 
         self._populate_box(self._top_row, self._top_order)
         self._populate_box(self._btn_row, self._bottom_order)
@@ -439,12 +460,7 @@ class BottomBar(QWidget):
     # -- Customize Mode & Drag-and-Drop ---------------------------------
     def set_customize_mode(self, active: bool) -> None:
         self._customize_mode = active
-        if active and not self._top_order:
-            # Give top row a temporary drop zone height when empty in customize mode
-            self._top_row.addItem(QSpacerItem(20, 26, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed))
-            self._sync_height()
-        elif not active:
-            self._rebuild_rows()
+        self._rebuild_rows()
         self.update()
 
     def _find_item_at(self, pos: QPoint) -> tuple[str | None, str | None]:
@@ -593,13 +609,13 @@ class BottomBar(QWidget):
         act_flip.setChecked(self._flip_rows)
         act_flip.triggered.connect(self.set_flip_rows)
 
-        act_inline = menu.addAction("Inline Seekbar in Control Row")
+        act_inline = menu.addAction("Two-Row Layout")
         act_inline.setCheckable(True)
-        act_inline.setChecked("seekbar" in self._bottom_order)
+        act_inline.setChecked("seekbar" in self._top_order)
         act_inline.triggered.connect(self.toggle_seekbar_slot)
 
         translate_widget_tree(menu)
-        menu.exec(event.globalPos())
+        exec_menu_at(menu, event.globalPos())
 
     def paintEvent(self, event) -> None:
         super().paintEvent(event)
@@ -659,8 +675,14 @@ class BottomBar(QWidget):
     def set_playing(self, playing: bool) -> None:
         self._style_play_button(not playing)
 
-    def set_media(self, media: dict) -> None:
+    def set_media(self, media: dict, audio_only: bool | None = None) -> None:
         self._media = dict(media or {})
+        self._audio_only = (self._media.get("kind") == "audio"
+                            if audio_only is None else bool(audio_only))
+        self.seekbar.show_waveform = self._audio_only
+        if self.thumb_card is not None:
+            self.thumb_card.set_compact(self._audio_only)
+        self.seekbar.update()
         title = str(self._media.get("title") or
                     translator().t("Nothing playing", "Nothing playing"))
         fm = self.media_title_lbl.fontMetrics()
@@ -693,12 +715,11 @@ class BottomBar(QWidget):
         self.seekbar.set_bookmarks(marks or [])
 
     def set_time(self, position: float, duration: float) -> None:
-        cur = clock(position)
-        tot = clock(duration)
-        rem = clock(max(0.0, float(duration or 0.0) - float(position or 0.0)))
+        cur = clock(position, force_hours=True)
+        tot = clock(duration, force_hours=True)
         self.time_label.setText(f"{cur} / {tot}")
         self.time_left.setText(cur)
-        self.time_right.setText(f"{tot}  /  -{rem}")
+        self.time_right.setText(tot)
 
     def set_volume(self, value: int, muted: bool) -> None:
         self.volume.setValue(0 if muted else value)
@@ -727,6 +748,18 @@ class BottomBar(QWidget):
 
     def set_drawer_active(self, active: bool) -> None:
         self.drawer_button.setActive(active)
+
+    def retranslate(self) -> None:
+        translate_widget_tree(self)
+        direction = (Qt.LayoutDirection.RightToLeft if translator().is_rtl
+                     else Qt.LayoutDirection.LeftToRight)
+        self.setLayoutDirection(direction)
+        self.seekbar.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        for label in (self.time_left, self.time_right, self.time_label):
+            label.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        self.drawer_button.set_icon_name("sidebar_right" if translator().is_rtl
+                                         else "sidebar_left")
+        self.volume.retranslate()
 
     def set_subtitles_active(self, active: bool) -> None:
         self.subtitles_button.setActive(active)

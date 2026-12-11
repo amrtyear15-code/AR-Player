@@ -5,6 +5,7 @@ from PyQt6.QtCore import QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import QWidget
 
+from ...i18n import translator
 
 class VolumeCone(QWidget):
     volumeChanged = pyqtSignal(int)
@@ -15,7 +16,7 @@ class VolumeCone(QWidget):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._value = 82
         self._dragging = False
-        self.setToolTip("Volume: 82%")
+        self._update_tooltip()
 
     def value(self) -> int:
         return self._value
@@ -24,7 +25,7 @@ class VolumeCone(QWidget):
         clamped = max(0, min(200, int(value)))
         if clamped != self._value:
             self._value = clamped
-            self.setToolTip(f"Volume: {self._value}%")
+            self._update_tooltip()
             self.update()
 
     def _value_at(self, x: float) -> int:
@@ -37,9 +38,16 @@ class VolumeCone(QWidget):
         new_val = self._value_at(x)
         if new_val != self._value:
             self._value = new_val
-            self.setToolTip(f"Volume: {self._value}%")
+            self._update_tooltip()
             self.update()
             self.volumeChanged.emit(self._value)
+
+    def _update_tooltip(self) -> None:
+        self.setToolTip(translator().t("Volume: {value}%", "Volume: {value}%").format(
+            value=self._value))
+
+    def retranslate(self) -> None:
+        self._update_tooltip()
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
@@ -63,7 +71,7 @@ class VolumeCone(QWidget):
         new_val = max(0, min(100, self._value + step))
         if new_val != self._value:
             self._value = new_val
-            self.setToolTip(f"Volume: {self._value}%")
+            self._update_tooltip()
             self.update()
             self.volumeChanged.emit(self._value)
         event.accept()

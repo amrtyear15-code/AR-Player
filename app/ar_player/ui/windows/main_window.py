@@ -30,13 +30,14 @@ from ...services.recorder import ClipRecorder
 from ...services.screenshots import copy_frame, save_screenshot
 from ...ui.theme import theme
 from ...ui.theme.icons import IconFactory, emblem_pixmap
-from ...ui.widgets.common import clock
+from ...ui.widgets.common import clock, exec_anchored_menu, exec_menu_at
 from ...ui.widgets.resume_pill import ResumePill
 from ...ui.widgets.stage import VideoStage
 from ...ui.widgets.toast import Toast
 from .bottom_bar import BottomBar
 from .dialogs import (AboutDialog, AddStreamDialog, ConfirmDialog, FramedDialog,
-                      GoToTimeDialog, NewPlaylistDialog, PropertiesDialog)
+                      GoToTimeDialog, NewPlaylistDialog)
+from ..dialogs.properties_dialog import PropertiesDialog as PropertiesMetadataDialog
 from .drawer import LibraryDrawer
 from .home import HomePage
 from .hotkeys_dialog import HotkeysDialog
@@ -243,6 +244,7 @@ class MainWindow(QMainWindow):
         self._sidebar_open = False
         self._ui_hidden = False
         self._fullscreen = False
+        self._was_maximized = False
         self._scrubbing = False
         self._menu_open = False
         self._controls_visible = True
@@ -250,6 +252,7 @@ class MainWindow(QMainWindow):
         self._last_mini_update = 0.0
         self._settings_window: SettingsWindow | None = None
         self._pip: PipWindow | None = None
+        self._pip_active = False
         self._closing = False
         self._bar_anims: dict[QWidget, object] = {}
         self._probe_workers: set[_ProbeTask] = set()
@@ -336,11 +339,14 @@ class MainWindow(QMainWindow):
         self.theater = QWidget()
         self.theater_layout = QVBoxLayout(self.theater)
         self.theater_layout.setContentsMargins(0, 0, 0, 0)
-        self.stage = VideoStage(self.controller)
+        self.stage_placeholder = QWidget(self.theater)
+        self.stage_placeholder.setMinimumSize(320, 200)
+        self.theater_layout.addWidget(self.stage_placeholder)
+        self.stage = VideoStage(self.controller, root)
+        self.stage.hide()
         self.stage.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.stage.customContextMenuRequested.connect(
             lambda pos: self.show_context_menu(self.stage.mapToGlobal(pos)))
-        self.theater_layout.addWidget(self.stage)
 
         self.pip_placeholder = QWidget(self.theater)
         self.pip_placeholder.setStyleSheet("background:#070707;")
@@ -395,7 +401,7 @@ class MainWindow(QMainWindow):
             widget.setLayoutDirection(direction)
         self.top.setLayoutDirection(direction)
         self.stage.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
-        self.bottom.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        self.bottom.setLayoutDirection(direction)
         self.bottom.seekbar.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         for widget in (self.bottom.time_left, self.bottom.time_right,
                        self.bottom.time_label):
@@ -420,12 +426,12 @@ class MainWindow(QMainWindow):
         self.library.actionRequested.connect(self._library_action)
         self.library.networkAddRequested.connect(self._add_network_stream)
         self.library.mini.expandClicked.connect(self.show_theater)
+        self.library.mini.fullscreenClicked.connect(self.enter_theater_fullscreen)
         self.library.mini.playPauseClicked.connect(self.controller.toggle_pause)
-        self.library.mini.previousClicked.connect(self._previous_media)
-        self.library.mini.nextClicked.connect(self._next_media)
         self.library.mini.muteClicked.connect(self._toggle_mute)
         self.library.mini.seekRequested.connect(self._seek_to)
         self.library.mini.closeClicked.connect(self._stop_playback)
+        self.library.mini.geometryChanged.connect(self._update_overlay_geometry)
         self.stage.doubleClicked.connect(self.toggle_fullscreen)
         self.stage.singleClicked.connect(self._stage_clicked)
         self.top.backClicked.connect(lambda: self.show_library("videos"))
@@ -469,7 +475,7 @@ class MainWindow(QMainWindow):
         c.volumeChanged.connect(self._on_volume)
         c.mediaLoaded.connect(self._on_media_loaded)
         c.chaptersChanged.connect(self._on_chapters)
-        c.tracksChanged.connect(lambda _tracks: self._refresh_studio())
+        c.tracksChanged.connect(self._on_tracks_changed)
         c.eofReached.connect(self._on_eof)
         c.error.connect(lambda message: self._toast(message, "!"))
         c.playbackStateChanged.connect(self._on_playback_state)
@@ -499,6 +505,8 @@ class MainWindow(QMainWindow):
             self.pip_placeholder.setGeometry(self.theater.rect())
         if getattr(self, "_root", None) is None:
             return
+        pip_active = (self._pip_active
+                      or (self._pip is not None and self._pip.isVisible()))
         width = self._root.width()
         height = self._root.height()
         margin = 0 if self._fullscreen else 10
@@ -506,7 +514,7 @@ class MainWindow(QMainWindow):
         if self.top.isVisible() or self._controls_visible:
             self.top.setGeometry(margin, margin, bar_width, self.top.height())
         bottom_height = self.bottom.height()
-        show_bottom = (self._view == "theater"
+        show_bottom = (self._view == "theater" and not pip_active
                        and (self.bottom.isVisible() or self._controls_visible))
         if show_bottom:
             nav_offset = self.nav.width() if (self._view != "theater" and self.nav.isVisible()) else 0
@@ -533,15 +541,56 @@ class MainWindow(QMainWindow):
             self.osd.move(max(0, (width - self.osd.width()) // 2), 64)
         if self._view != "theater" and self.library.mini.isVisible():
             mini = self.library.mini
-            mini.move(width - mini.width() - 18, height - mini.height() - 18)
+            if not getattr(mini, "_positioned", False):
+                if not mini.restore_saved_position(self._root):
+                    mini.move(width - mini.width() - 18,
+                              height - mini.height() - 18)
+                mini._positioned = True
+            else:
+                mini._clamp_to_parent(self._root)
             mini.raise_()
+        mini = self.library.mini
+        if self._view == "theater" and not pip_active:
+            self._ensure_theater_surface()
+            self.stage.raise_()
+        elif (self._view != "theater" and mini.isVisible()
+              and mini._has_video_surface and not pip_active):
+            video_rect = mini._video_rect().toRect()
+            origin = mini.mapTo(self._root, video_rect.topLeft())
+            self.stage.setGeometry(origin.x(), origin.y(),
+                                   video_rect.width(), video_rect.height())
+            self.stage.show()
+            self.stage.raise_()
+        elif pip_active:
+            self.stage.hide()
+        else:
+            self.stage.hide()
+        if mini.isVisible():
+            mini.raise_()
+        for overlay in (self.top, self.bottom, self.sidebar, self.drawer,
+                        self.resume, self.toast, self.osd, self.perf):
+            if overlay.isVisible():
+                overlay.raise_()
+
+    def _ensure_theater_surface(self) -> None:
+        origin = self.stage_placeholder.mapTo(self._root, QPoint(0, 0))
+        self.stage.setGeometry(origin.x(), origin.y(),
+                               self.stage_placeholder.width(),
+                               self.stage_placeholder.height())
+        self.stage.show()
+        renderer = self.stage._renderer
+        if renderer is not None and self.stage._has_video:
+            renderer.show()
+            renderer.raise_()
+            renderer.update()
+        self.stage.update()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self._update_overlay_geometry()
 
     def _show_controls(self, animate: bool = True) -> None:
-        if self._ui_hidden:
+        if self._ui_hidden or self._pip_active:
             return
         self._controls_visible = True
         if not self.top.isVisible():
@@ -594,7 +643,8 @@ class MainWindow(QMainWindow):
         self._idle_timer.start(delay)
 
     def _maybe_hide_controls(self) -> None:
-        if (self._screenshot_mode or self._ui_hidden or self._view != "theater"
+        if (self._screenshot_mode or self._ui_hidden or self._pip_active
+                or self._view != "theater"
                 or self._menu_open or self._scrubbing or self._sidebar_open
                 or self.drawer.is_open):
             self._reset_idle_timer() if self._view == "theater" else None
@@ -721,6 +771,8 @@ class MainWindow(QMainWindow):
         if self._pip is not None and self._pip.isVisible():
             self._pip.hide()
             self.pip_placeholder.hide()
+        if self._pip_active:
+            self._set_pip_active(False)
         self.stage.restore_renderer()
         self.library.mini.set_video_surface(False)
         self.library.mini.hide()
@@ -730,24 +782,28 @@ class MainWindow(QMainWindow):
         self.top.set_theater_mode(True)
         self._show_controls()
         self._update_overlay_geometry()
+        self._ensure_theater_surface()
         self.stage.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def enter_theater_fullscreen(self) -> None:
+        if self._pip is not None and self._pip.isVisible():
+            self._pip.close()
+        self.pip_placeholder.hide()
+        self.show_theater()
+        self.toggle_fullscreen(True)
 
     def _dock_renderer_for_browse(self) -> None:
         if not self._media or (self._pip is not None and self._pip.isVisible()):
             return
-        is_audio = self._media.get("kind") == "audio"
+        is_audio = self._is_audio_only_media()
         renderer = getattr(self.stage, "_renderer", None)
         if is_audio or renderer is None:
-            self.stage.restore_renderer()
             self.library.mini.set_video_surface(False)
         else:
-            self.stage.attach_renderer(
-                self.library.mini,
-                QRect(10, 10, self.library.mini.width() - 20, 150))
             self.library.mini.set_video_surface(True)
         self.library.mini.show()
         self.library.mini.raise_()
-        self._update_overlay_geometry()
+        self.stage.update()
 
     def _first_local_video(self):
         for row in self.hub.media.with_progress("video", 500):
@@ -755,6 +811,23 @@ class MainWindow(QMainWindow):
             if path and Path(path).is_file():
                 return row
         return None
+
+    def _is_audio_only_media(self) -> bool:
+        if self._media.get("kind") == "audio":
+            return True
+        if not self.controller.is_real or self.controller.mpv is None:
+            return False
+        try:
+            loaded_path = str(self.controller.mpv.path or "")
+            current_path = str(self._media.get("path") or "")
+            if loaded_path and current_path and loaded_path != current_path:
+                return False
+            tracks = self.controller.mpv.track_list or []
+        except Exception as exc:
+            log.debug("Could not inspect media tracks: %s", exc)
+            return False
+        return bool(tracks) and not any(track.get("type") == "video"
+                                        for track in tracks)
 
     def _library_add(self, kind: str) -> None:
         if kind == "network":
@@ -774,6 +847,33 @@ class MainWindow(QMainWindow):
                 self.open_convert()
         elif action in ("subtitles", "audio"):
             self._handle_action(action)
+        elif action == "properties":
+            self._show_properties(row)
+
+    def _show_properties(self, media: dict | None = None) -> None:
+        selected = dict(media or self._media or {})
+        media_id = int(selected.get("id") or 0)
+        if media_id:
+            row = self.hub.media.get(media_id)
+            if row:
+                selected = dict(row)
+        if not selected.get("path"):
+            self._toast("Select or play a library item to view its properties", "!")
+            return
+        dialog = PropertiesMetadataDialog(self.hub, selected, self)
+        dialog.saved.connect(self._properties_saved)
+        dialog.exec()
+
+    def _properties_saved(self, media_id: int, _metadata: dict) -> None:
+        row = self.hub.media.get(media_id)
+        if row is None:
+            return
+        self.library.refresh()
+        self.home.refresh()
+        if media_id == self._media_id:
+            self._media = dict(row)
+            self._apply_media_to_shell()
+        self._toast("Metadata saved", "✓")
 
     def _navigate(self, key: str) -> None:
         if key == "home":
@@ -823,7 +923,7 @@ class MainWindow(QMainWindow):
         self._pending_resume = 0.0
         self._media = media
         self._media_id = media_id
-        self.stage.set_media(media)
+        self.stage.set_media(media, has_video=not self._is_audio_only_media())
         self.show_theater()
         QApplication.processEvents()
         self.controller.load_media(media, autoplay=True, start_at=resume)
@@ -837,11 +937,11 @@ class MainWindow(QMainWindow):
 
     def _apply_media_to_shell(self) -> None:
         media = self._media or {}
-        self.stage.set_media(media)
+        self.stage.set_media(media, has_video=not self._is_audio_only_media())
         self.top.set_media(str(media.get("title") or "Nothing playing"),
                            str(media.get("series") or ""),
                            media.get("season"), media.get("episode"))
-        self.bottom.set_media(media)
+        self.bottom.set_media(media, audio_only=self._is_audio_only_media())
         self.bottom.set_duration(self.controller.duration)
         self.bottom.set_position(self.controller.position)
         self.bottom.set_chapters(self.controller.chapters)
@@ -911,6 +1011,8 @@ class MainWindow(QMainWindow):
         self._save_progress(force=True)
         if self._pip is not None and self._pip.isVisible():
             self._pip.hide()
+        if self._pip_active:
+            self._set_pip_active(False)
         self.pip_placeholder.hide()
         self._media = {}
         self._media_id = 0
@@ -921,6 +1023,7 @@ class MainWindow(QMainWindow):
         self.library.set_now_playing({}, 0.0, 0.0, True)
         self.resume.hide()
         self._apply_media_to_shell()
+        self._update_overlay_geometry()
 
     def _resume_now(self) -> None:
         if self._pending_resume > 0:
@@ -1027,9 +1130,12 @@ class MainWindow(QMainWindow):
             log.warning("Could not save playback progress for media %s: %s", media_id, exc)
 
     def _on_position(self, position: float) -> None:
-        self.bottom.set_position(position)
+        if not self._pip_active:
+            self.bottom.set_position(position)
         if self.mpris is not None:
             self.mpris.update(position=position)
+        if self._pip_active:
+            return
         now = time.time()
         if now - self._last_mini_update > 0.75:
             self._last_mini_update = now
@@ -1041,15 +1147,21 @@ class MainWindow(QMainWindow):
         self.sidebar.update_position(position)
 
     def _on_duration(self, duration: float) -> None:
+        if self._pip_active:
+            return
         self.bottom.set_duration(duration)
         self.library.set_now_playing(self._media, self.controller.position, duration,
                                      self.controller.paused, self.controller.muted)
 
     def _on_paused(self, paused: bool) -> None:
+        self._save_progress(force=True)
+        if self._pip_active:
+            if self._pip is not None:
+                self._pip.set_playing(paused)
+            return
         self.bottom.set_playback(paused, self.controller.speed)
         self.library.set_now_playing(self._media, self.controller.position,
                                      self.controller.duration, paused, self.controller.muted)
-        self._save_progress(force=True)
         self._show_controls()
         if paused:
             self._idle_timer.stop()
@@ -1057,9 +1169,10 @@ class MainWindow(QMainWindow):
             self._pip.set_playing(paused)
 
     def _on_volume(self, volume: int) -> None:
-        self.bottom.volume.blockSignals(True)
-        self.bottom.set_volume(volume, self.controller.muted)
-        self.bottom.volume.blockSignals(False)
+        if not self._pip_active:
+            self.bottom.volume.blockSignals(True)
+            self.bottom.set_volume(volume, self.controller.muted)
+            self.bottom.volume.blockSignals(False)
         if not self._setting_volume:
             self._volume_save_timer.start()
         if self.mpris is not None:
@@ -1071,8 +1184,18 @@ class MainWindow(QMainWindow):
         self._apply_media_to_shell()
 
     def _on_chapters(self, chapters: list) -> None:
-        self.bottom.set_chapters(chapters)
-        self.sidebar.refresh_chapters()
+        if not self._pip_active:
+            self.bottom.set_chapters(chapters)
+            self.sidebar.refresh_chapters()
+
+    def _on_tracks_changed(self, _tracks) -> None:
+        self._refresh_studio()
+        audio_only = self._is_audio_only_media()
+        self.stage.set_media(self._media, has_video=not audio_only)
+        if not self._pip_active:
+            self.bottom.set_media(self._media, audio_only=audio_only)
+        if self._view != "theater":
+            self._dock_renderer_for_browse()
 
     def _on_playback_state(self, state: str) -> None:
         if self.mpris is not None:
@@ -1194,7 +1317,7 @@ class MainWindow(QMainWindow):
         eq_act = menu.addAction("Audio Equalizer && Studio...")
         eq_act.triggered.connect(lambda: self.toggle_sidebar(True, 3))
         translate_widget_tree(menu, self.translator)
-        menu.exec(self.cursor().pos())
+        exec_anchored_menu(menu, self.bottom.audio_btn)
 
     def _show_subtitles_menu(self) -> None:
         menu = QMenu(self)
@@ -1245,7 +1368,7 @@ class MainWindow(QMainWindow):
         studio_act = menu.addAction("Subtitle Studio && Sync...")
         studio_act.triggered.connect(lambda: self.toggle_sidebar(True, 2))
         translate_widget_tree(menu, self.translator)
-        menu.exec(self.cursor().pos())
+        exec_anchored_menu(menu, self.bottom.subtitles_button)
 
     def _load_subtitle_dialog(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -1402,8 +1525,7 @@ class MainWindow(QMainWindow):
         elif action == "home":
             self.show_home()
         elif action == "properties":
-            dialog = PropertiesDialog(self.hub, self.controller, self)
-            dialog.exec()
+            self._show_properties()
         elif action == "thumbnail":
             enabled = not self.settings.get_bool("hover_thumbnails", True)
             self.settings.set("hover_thumbnails", 1 if enabled else 0)
@@ -1490,12 +1612,7 @@ class MainWindow(QMainWindow):
             action.triggered.connect(
                 lambda checked=False, s=speed: (self.controller.set_speed(s), self._on_speed()))
         translate_widget_tree(menu, self.translator)
-        menu.exec(self.cursor().pos())
-
-    def _stop_playback(self) -> None:
-        self._save_progress(force=True)
-        self.controller.stop()
-        self._osd("Stopped", "■")
+        exec_anchored_menu(menu, self.bottom.speed_button)
 
     def _set_ab_start(self) -> None:
         self._ab_start = self.controller.position
@@ -1622,6 +1739,8 @@ class MainWindow(QMainWindow):
         disc_act.triggered.connect(lambda: self._toast("No optical disc drive detected", "D"))
         self._menu_action(menu, "Open Capture Device", "open_capture", "Ctrl+C")
         self._menu_action(menu, "Convert…", "convert", "Ctrl+R")
+        properties = self._menu_action(menu, "Properties & Metadata", "properties")
+        properties.setEnabled(bool(self._media))
         recent = self._submenu(menu, "Open Recent")
         rows = self.hub.watch.history(8)
         if rows:
@@ -1648,7 +1767,8 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         self._menu_action(menu, "Exit", "quit")
         translate_widget_tree(menu, self.translator)
-        menu.exec(self.top.mapToGlobal(QPoint(12, self.top.height() - 2)))
+        exec_anchored_menu(menu, self.top.menu_button,
+                           QPoint(0, self.top.menu_button.height() + 4))
 
     def show_context_menu(self, global_pos: QPoint) -> None:
         menu = QMenu(self)
@@ -1746,12 +1866,12 @@ class MainWindow(QMainWindow):
         self._menu_action(more, "Settings", "settings", "F5")
         self._menu_action(more, "Keyboard Shortcuts", "hotkeys")
         self._menu_action(more, "Customize Player", "customize")
-        self._menu_action(more, "Properties", "properties")
+        self._menu_action(more, "Properties & Metadata", "properties")
         self._menu_action(more, "About AR Player", "about")
         menu.addSeparator()
         self._menu_action(menu, "Hide UI", "hide_ui", "Ctrl+\\")
         translate_widget_tree(menu, self.translator)
-        menu.exec(global_pos)
+        exec_menu_at(menu, global_pos)
 
     def _show_profile_menu(self) -> None:
         menu = QMenu(self)
@@ -1761,7 +1881,7 @@ class MainWindow(QMainWindow):
             act.triggered.connect(
                 lambda checked=False, name=str(profile["name"]): self._apply_profile(name))
         translate_widget_tree(menu, self.translator)
-        menu.exec(self.nav.mapToGlobal(QPoint(4, self.nav.height() - 8)))
+        exec_anchored_menu(menu, self.nav.profile)
 
     def _refresh_theme_in_place(self) -> None:
         from ..theme import theme as current_theme
@@ -1829,16 +1949,19 @@ class MainWindow(QMainWindow):
             self.drawer.dismiss()
         self.bottom.set_drawer_active(self.drawer.is_open)
         
-    def toggle_pip(self) -> None:
+    def toggle_pip(self, force: bool | None = None) -> None:
         if self._pip is None:
-            self._pip = PipWindow(self.controller, self)
+            self._pip = PipWindow(self.controller)
             self._pip.restoreRequested.connect(self._restore_from_pip)
-            self._pip.previousRequested.connect(self._previous_media)
-            self._pip.nextRequested.connect(self._next_media)
+            self._pip.fullscreenRequested.connect(self.enter_theater_fullscreen)
             self._pip.muteRequested.connect(self._toggle_mute)
             self._pip.closed.connect(self._pip_closed)
+        open_pip = not self._pip.isVisible() if force is None else bool(force)
+        if not open_pip:
+            if self._pip.isVisible():
+                self._restore_from_pip()
+            return
         if self._pip.isVisible():
-            self._restore_from_pip()
             return
         if not self._media:
             self._toast("Open a video before using Picture in Picture", "!")
@@ -1846,27 +1969,39 @@ class MainWindow(QMainWindow):
         if self._media.get("kind") == "audio":
             self._toast("Picture in Picture is available for video only", "!")
             return
+        renderer = getattr(self.stage, "_renderer", None)
+        if renderer is None:
+            self._toast("The video renderer is unavailable", "!")
+            return
         if self._view != "theater":
             self.show_theater()
         self.pip_placeholder.setGeometry(self.theater.rect())
         self.pip_placeholder.show()
         self.pip_placeholder.raise_()
-        self._pip.attach_renderer(getattr(self.stage, "_renderer", None))
+        self.stage.hide()
         self._pip.set_media(self._media)
         self._pip.set_playing(bool(self.controller.paused))
         self._pip.set_muted(bool(self.controller.muted))
+        self._pip.attach_renderer(renderer)
+        self._set_pip_active(True)
         self._pip.show()
         self._pip.raise_()
         self._pip.activateWindow()
+        self._update_overlay_geometry()
 
     def _restore_from_pip(self) -> None:
         if self._pip is not None:
             self._pip.hide()
+        if self._pip_active:
+            self._set_pip_active(False)
         self.pip_placeholder.hide()
         self.stage.restore_renderer()
         self.stage.show()
         self.stage.update()
-        self.showNormal()
+        if self.stage._renderer is not None:
+            self.stage._renderer.show()
+            self.stage._renderer.raise_()
+            self.stage._renderer.update()
         self.show()
         self.raise_()
         self.activateWindow()
@@ -1875,12 +2010,41 @@ class MainWindow(QMainWindow):
     def _pip_closed(self) -> None:
         if self._pip is not None:
             self._pip.hide()
+        if self._pip_active:
+            self._set_pip_active(False)
         self.pip_placeholder.hide()
         self.stage.restore_renderer()
-        self.stage.show()
-        self.stage.update()
+        if self.stage._renderer is not None:
+            self.stage._renderer.show()
+            self.stage._renderer.raise_()
+            self.stage._renderer.update()
         if not self._closing:
             self.show_theater()
+
+    def _set_pip_active(self, active: bool) -> None:
+        active = bool(active)
+        if active == self._pip_active:
+            return
+        self._pip_active = active
+        self.bottom.set_pip_active(active)
+        if active:
+            self._idle_timer.stop()
+            animation = self._bar_anims.pop(self.bottom, None)
+            if animation is not None:
+                animation.stop()
+            self.bottom._hide_thumb()
+            self.bottom.hide()
+            self.bottom.setUpdatesEnabled(False)
+            return
+
+        self.bottom.setUpdatesEnabled(True)
+        if self._media:
+            self.bottom.set_media(self._media, audio_only=self._is_audio_only_media())
+            self.bottom.set_duration(self.controller.duration)
+            self.bottom.set_position(self.controller.position)
+            self.bottom.set_chapters(self.controller.chapters)
+            self.bottom.set_playback(self.controller.paused, self.controller.speed)
+            self.bottom.set_volume(self.controller.volume, self.controller.muted)
     def open_files(self) -> None:
         paths, _ = QFileDialog.getOpenFileNames(
             self, "Open media", str(Path.home()),
@@ -2130,21 +2294,41 @@ class MainWindow(QMainWindow):
         self._refresh_theme_in_place()
 
     def _change_language(self, code: str) -> None:
-        settings_was_open = bool(
-            self._settings_window is not None and self._settings_window.isVisible())
-        settings_category = (getattr(self._settings_window, "_active_category", "general")
-                            if self._settings_window is not None else "general")
-        if self._settings_window is not None:
-            self._settings_window.hide()
-            self._settings_window.deleteLater()
-            self._settings_window = None
         self.context.set_language(code)
-        self.rebuild_shell()
-        if settings_was_open:
-            self.open_settings()
-            if self._settings_window is not None:
-                self._settings_window._select(settings_category)
+        self._refresh_theme_in_place()
+        self._retranslate_ui()
         self._toast("Language updated", "◉" if code == "en" else "◉")
+
+    def _retranslate_ui(self) -> None:
+        translate_widget_tree(self, self.translator)
+        self._apply_read_direction()
+        self.nav.refresh()
+        self.nav.set_profile_name(self.settings.get("default_profile", "Movies"))
+        self.top.retranslate()
+        self.bottom.retranslate()
+        self.library.retranslate()
+        self.home.refresh()
+        self.sidebar.retranslate()
+        self.drawer.refresh()
+        self.bottom.set_media(self._media, audio_only=self._is_audio_only_media())
+        self.bottom.set_position(self.controller.position)
+        self.bottom.set_duration(self.controller.duration)
+        self.bottom.set_playback(self.controller.paused, self.controller.speed)
+        media = self._media or {}
+        self.top.set_media(str(media.get("title") or "Nothing playing"),
+                           str(media.get("series") or ""),
+                           media.get("season"), media.get("episode"))
+        self.top.set_theater_mode(self._view == "theater")
+        if self._pip is not None and self._pip.isVisible():
+            self._pip.retranslate()
+            self._pip.set_media(self._media)
+        if self._settings_window is not None:
+            self._settings_window.retranslate()
+        if getattr(self, "_customizer", None) is not None:
+            self._customizer.setLayoutDirection(
+                Qt.LayoutDirection.RightToLeft if self.translator.is_rtl
+                else Qt.LayoutDirection.LeftToRight)
+        self._update_overlay_geometry()
 
     def _library_changed(self) -> None:
         self.home.refresh()
@@ -2172,12 +2356,20 @@ class MainWindow(QMainWindow):
         if getattr(self, "_customizer", None) is not None and self._customizer.isVisible():
             self._customizer.raise_()
             return
-        self._was_playing_before_cust = (self.controller.paused is False)
-        if self._was_playing_before_cust:
-            self.controller.pause()
+        self.show_theater()
+        self._controls_visible = True
+        self._was_playing_before_cust = False
+        self.bottom.show()
+        self._update_overlay_geometry()
         self._customizer = ToolbarCustomizer(self.hub, self, bottom_bar=self.bottom, top_bar=self.top)
         self._customizer.saved.connect(self._toolbar_saved)
         self._customizer.finished.connect(self._on_customizer_closed)
+        self._customizer.adjustSize()
+        bar_top = self.bottom.mapToGlobal(QPoint(0, 0))
+        x = self.bottom.mapToGlobal(QPoint(0, 0)).x() + (
+            self.bottom.width() - self._customizer.width()) // 2
+        y = max(0, bar_top.y() - self._customizer.height() - 8)
+        self._customizer.move(x, y)
         self._customizer.show()
 
     def _on_customizer_closed(self) -> None:
@@ -2283,7 +2475,12 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     # Window chrome
     def _toggle_maximized(self) -> None:
-        self.showNormal() if self.isMaximized() else self.showMaximized()
+        if self._fullscreen or self.isFullScreen():
+            self.toggle_fullscreen(False)
+            return
+        maximized = not self.isMaximized()
+        self.showMaximized() if maximized else self.showNormal()
+        self.top.set_maximized(maximized)
 
     def _set_opacity(self, value: int) -> None:
         try:
@@ -2305,23 +2502,46 @@ class MainWindow(QMainWindow):
         self._osd(f"Always on top: {'On' if value else 'Off'}", "")
 
     def toggle_fullscreen(self, force: bool | None = None) -> None:
-        target = (not self._fullscreen) if force is None else bool(force)
-        if target == self._fullscreen:
+        target = (not (self._fullscreen or self.isFullScreen())) \
+            if force is None else bool(force)
+        if target and (self._view != "theater"
+                       or self.stack.currentWidget() is not self.theater):
+            self.show_theater()
+        if self._pip is not None and self._pip.isVisible():
+            self._pip.hide()
+            self.pip_placeholder.hide()
+            if self._pip_active:
+                self._set_pip_active(False)
+            self.stage.restore_renderer()
+        currently_fullscreen = self._fullscreen or self.isFullScreen()
+        if target == currently_fullscreen:
+            if target:
+                self._ensure_theater_surface()
             return
         if target:
-            self._normal_geometry = self.geometry()
+            self._was_maximized = self.isMaximized()
+            self._normal_geometry = (self.normalGeometry() if self._was_maximized
+                                     else self.geometry())
+            self._fullscreen = True
+            self.top.set_maximized(True)
             self.showFullScreen()
             self.nav.hide()
             self.setCursor(Qt.CursorShape.BlankCursor)
         else:
-            self.showNormal()
-            if hasattr(self, "_normal_geometry"):
-                self.setGeometry(self._normal_geometry)
+            self._fullscreen = False
+            if self._was_maximized:
+                self.showMaximized()
+            else:
+                self.showNormal()
+                if hasattr(self, "_normal_geometry"):
+                    self.setGeometry(self._normal_geometry)
+            self.top.set_maximized(self._was_maximized)
             self.nav.show() if self._view != "theater" else self.nav.hide()
             self.unsetCursor()
-        self._fullscreen = target
         self._show_controls()
         self._update_overlay_geometry()
+        if target:
+            self._ensure_theater_surface()
 
     def _restore_geometry(self) -> None:
         width = self.settings.get_int("window_w", 1360)
@@ -2339,6 +2559,7 @@ class MainWindow(QMainWindow):
             self.move(available.x() + 40, available.y() + 40)
         if self.settings.get_bool("window_maximized"):
             self.showMaximized()
+        self.top.set_maximized(self.isMaximized())
         try:
             opacity = self.settings.get_int("window_opacity", 100)
             if opacity < 100:
@@ -2354,7 +2575,8 @@ class MainWindow(QMainWindow):
             "window_y": normal.y(),
             "window_w": normal.width(),
             "window_h": normal.height(),
-            "window_maximized": 1 if self.isMaximized() else 0,
+            "window_maximized": 1 if (self._was_maximized if self._fullscreen
+                                        else self.isMaximized()) else 0,
         })
 
     def rebuild_shell(self) -> None:

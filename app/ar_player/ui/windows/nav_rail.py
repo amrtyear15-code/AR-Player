@@ -36,7 +36,11 @@ class NavButton(QToolButton):
     def refresh(self) -> None:
         t = theme()
         on = self.isChecked()
-        pad = "padding-left:10px; text-align:left;" if self.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonTextBesideIcon else ""
+        if self.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonTextBesideIcon:
+            pad = ("padding-right:10px; text-align:right;" if translator().is_rtl
+                   else "padding-left:10px; text-align:left;")
+        else:
+            pad = ""
         self.setStyleSheet(
             f"QToolButton {{ background:{t.elevated if on else 'transparent'}; "
             f"color:{t.accent if on else t.text}; border:none; border-radius:6px; "

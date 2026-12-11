@@ -22,7 +22,18 @@ from ..theme.icons import IconFactory
 from .bottom_bar import DEFAULT_BOTTOM_ORDER, DEFAULT_TOP_ORDER
 
 ALL_ITEMS: list[tuple[str, str, str]] = [
-    # Row 1 (9)
+    ("prev", "Previous", "prev"),
+    ("play", "Play / Pause", "play"),
+    ("next", "Next", "next"),
+    ("time_left", "Elapsed Time", "time"),
+    ("seekbar", "Seek Bar", "seekbar"),
+    ("time_right", "Total Time", "time"),
+    ("mute", "Mute", "volume"),
+    ("volume_cone", "Volume Cone", "volume"),
+    ("audio", "Visualizer / EQ", "audio"),
+    ("subtitles", "Subtitles", "subtitles"),
+    ("settings", "Settings", "settings"),
+    ("sidebar", "Right Sidebar", "sidebar_right"),
     ("spacer", "Spacer", "grip"),
     ("separator", "Divider", "grip"),
     ("speed", "Playback Speed", "gauge"),
@@ -30,21 +41,25 @@ ALL_ITEMS: list[tuple[str, str, str]] = [
     ("seek_back", "Backward 10s", "skip_back"),
     ("seek_fwd15", "Forward 15s", "skip_forward"),
     ("seek_back15", "Backward 15s", "skip_back"),
+    ("frame_back", "Previous Frame", "frame_back"),
+    ("frame_fwd", "Next Frame", "frame_forward"),
+    ("ab_loop", "A-B Loop", "ab_loop"),
     ("stop", "Stop", "stop"),
     ("repeat", "Repeat", "repeat"),
-    # Row 2 (9)
     ("shuffle", "Shuffle", "shuffle"),
     ("record", "Record", "record"),
     ("screenshot", "Snapshot", "screenshot"),
     ("pip", "Picture in Picture", "pip"),
     ("hdr", "HDR", "hdr"),
     ("zoom", "Zoom", "zoom"),
-    ("sidebar", "Right Sidebar", "sidebar_right"),
     ("quit", "Quit", "power"),
-    ("settings", "Settings", "settings"),
-    # Row 3 (9)
     ("home", "Go Home", "home"),
     ("thumbnail", "Thumbnail", "camera"),
+    ("open", "Open File", "folder"),
+    ("drawer", "Library Drawer", "sidebar_left"),
+    ("fullscreen", "Fullscreen", "fullscreen"),
+    ("time", "Elapsed / Total Time", "time"),
+    ("sep_1", "Divider", "grip"),
     ("media_title", "File Name", "videos"),
     ("artist_name", "Artist Name", "user"),
     ("folder_name", "Folder Name", "folder"),
@@ -52,11 +67,12 @@ ALL_ITEMS: list[tuple[str, str, str]] = [
     ("properties", "Properties", "info"),
     ("replay", "Replay", "repeat"),
     ("chapters", "Chapters", "chapters"),
-    # Row 4 (4)
     ("favorite", "Favorite", "star"),
     ("bookmark", "Bookmark", "bookmark"),
     ("bookmarks", "Bookmarks", "bookmark_solid"),
     ("playlist", "Playlists", "playlists"),
+    ("sep_2", "Divider", "grip"),
+    ("sep_3", "Divider", "grip"),
 ]
 
 
@@ -119,7 +135,7 @@ class _PaletteTile(QFrame):
         elif self.item_id == "seekbar":
             self._icon_lbl.setText("━━●━━")
             self._icon_lbl.setStyleSheet(f"color: {t.accent}; font-size: 13px; font-weight: bold;")
-        elif self.item_id == "time":
+        elif self.item_id in {"time", "time_left", "time_right"}:
             self._icon_lbl.setText("00:00")
             self._icon_lbl.setStyleSheet(f"color: {t.text}; font-size: 12px; font-weight: 600;")
         elif self.item_id == "speed":
@@ -297,7 +313,7 @@ class ToolbarCustomizer(QWidget):
         self.reset_btn.clicked.connect(self._restore_defaults)
         footer.addWidget(self.reset_btn)
 
-        self.inline_btn = QPushButton("Toggle Seekbar Slot")
+        self.inline_btn = QPushButton("Toggle Two-Row Layout")
         self.inline_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.inline_btn.clicked.connect(self._toggle_seekbar_slot)
         footer.addWidget(self.inline_btn)

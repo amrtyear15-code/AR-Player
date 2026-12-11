@@ -210,7 +210,7 @@ class PlayerController(QObject):
                 self.mpv.pause = False
             except Exception:
                 pass
-        if not self._timer.isActive():
+        if not self.is_real and not self._timer.isActive():
             self._timer.start()
 
     def pause(self) -> None:

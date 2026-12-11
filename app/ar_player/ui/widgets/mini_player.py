@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QPoint, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QPainter
+from PyQt6.QtCore import QPoint, QRectF, Qt, QSettings, pyqtSignal
+from PyQt6.QtGui import QColor, QFont, QPainter, QPainterPath
 from PyQt6.QtWidgets import QSlider, QWidget
 
 from ...i18n import translate_widget_tree, translator
@@ -15,17 +15,18 @@ from .artwork import paint_artwork
 
 class MiniPlayer(QWidget):
     playPauseClicked = pyqtSignal()
-    previousClicked = pyqtSignal()
-    nextClicked = pyqtSignal()
     muteClicked = pyqtSignal()
     seekRequested = pyqtSignal(float)
     expandClicked = pyqtSignal()
-    queueClicked = pyqtSignal()
+    fullscreenClicked = pyqtSignal()
     closeClicked = pyqtSignal()
+    geometryChanged = pyqtSignal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setFixedSize(348, 250)
+        self.setMinimumSize(260, 165)
+        self.setMaximumSize(560, 340)
+        self.resize(400, 250)
         self.media: dict = {}
         self.position = 0.0
         self.duration = 0.0
@@ -33,7 +34,11 @@ class MiniPlayer(QWidget):
         self.muted = False
         self._has_video_surface = False
         self._drag_offset: QPoint | None = None
+        self._user_placed = False
+        self._saved_position = QSettings("ARPlayer", "Window").value(
+            "mini_player_position", None, type=QPoint)
         self.setStyleSheet("background: transparent;")
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 
         self.seek = QSlider(Qt.Orientation.Horizontal, self)
         self.seek.setRange(0, 1000)
@@ -45,20 +50,18 @@ class MiniPlayer(QWidget):
             "border-radius:5px;}")
         self.seek.sliderReleased.connect(self._seek_released)
 
-        self.previous = IconButton("prev", 15, "Previous")
-        self.play_pause = IconButton("pause", 17, "Play/Pause")
-        self.next = IconButton("next", 15, "Next")
-        self.mute = IconButton("volume", 15, "Mute")
-        self.expand = IconButton("expand", 15, "Expand to Theater")
-        self.close = IconButton("close", 15, "Stop")
-        self.queue = IconButton("playlists", 15, "Queue")
-        self.previous.clicked.connect(self.previousClicked)
+        self.play_pause = IconButton("pause", 17, "Play / Pause", parent=self)
+        self.mute = IconButton("volume", 15, "Mute", parent=self)
+        self.expand = IconButton("theater", 15, "Expand to Player", parent=self)
+        self.fullscreen = IconButton("fullscreen", 15, "Fullscreen", parent=self)
+        self.close = IconButton("close", 15, "Stop", parent=self)
         self.play_pause.clicked.connect(self.playPauseClicked)
-        self.next.clicked.connect(self.nextClicked)
         self.mute.clicked.connect(self.muteClicked)
         self.expand.clicked.connect(self.expandClicked)
+        self.fullscreen.clicked.connect(self.fullscreenClicked)
         self.close.clicked.connect(self.closeClicked)
-        self.queue.clicked.connect(self.queueClicked)
+        self.grip = _MiniResizeGrip(self)
+        self.grip.resized.connect(self._resize_from_grip)
         self.hide()
         translate_widget_tree(self)
 
@@ -67,7 +70,7 @@ class MiniPlayer(QWidget):
         self.update()
 
     def set_media(self, media: dict, position: float, duration: float,
-                  paused: bool, queue_count: int = 0, muted: bool = False) -> None:
+                  paused: bool, muted: bool = False) -> None:
         self.media = dict(media or {})
         self.position = max(0.0, float(position or 0))
         self.duration = max(0.0, float(duration or 0))
@@ -87,18 +90,33 @@ class MiniPlayer(QWidget):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         width = self.width()
-        self.seek.setGeometry(10, 168, width - 20, 14)
+        height = self.height()
+        scale = min(width / 400.0, height / 250.0)
+        margin = max(8, round(10 * scale))
+        artwork_height = max(50, min(round(height * 0.56), height - 112))
+        title_y = margin + artwork_height + max(2, round(3 * scale))
+        subtitle_y = title_y + max(13, round(15 * scale))
+        seek_y = height - max(53, round(58 * scale))
+        controls_y = height - max(36, round(40 * scale))
+        size = max(26, round(30 * scale))
+        play_size = size + max(2, round(4 * scale))
+        self.seek.setGeometry(margin, seek_y, width - margin * 2,
+                              max(12, round(14 * scale)))
+        self._title_rect = QRectF(margin + 2, title_y, width - margin * 2 - 4,
+                                  max(16, round(20 * scale)))
+        self._subtitle_rect = QRectF(margin + 2, subtitle_y, width - 130,
+                                     max(13, round(15 * scale)))
         controls = [
-            (self.previous, 10, 211, 30),
-            (self.play_pause, 42, 207, 34),
-            (self.next, 78, 211, 30),
-            (self.mute, 115, 211, 30),
-            (self.queue, width - 117, 211, 30),
-            (self.expand, width - 78, 211, 30),
-            (self.close, width - 40, 211, 30),
+            (self.play_pause, margin + 18, controls_y - 2, play_size),
+            (self.mute, margin + play_size + 24, controls_y, size),
+            (self.fullscreen, width - margin - size, controls_y, size),
+            (self.expand, width - margin - size * 2 - 4, margin, size),
+            (self.close, width - margin - size, margin, size),
         ]
         for button, x, y, size in controls:
             button.setGeometry(x, y, size, size)
+        self.grip.setGeometry(0, height - 19, 20, 19)
+        self.geometryChanged.emit()
 
     def _seek_released(self) -> None:
         if self.duration > 0:
@@ -110,13 +128,30 @@ class MiniPlayer(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         card = QRectF(0.5, 0.5, self.width() - 1, self.height() - 1)
         p.setPen(QColor(t.border))
-        p.setBrush(QColor(t.sidebar))
+        p.setBrush(Qt.BrushStyle.NoBrush if self._has_video_surface
+                   else QColor(t.sidebar))
         p.drawRoundedRect(card, 10, 10)
 
-        thumb = QRectF(10, 10, self.width() - 20, 150)
         if not self._has_video_surface:
+            thumb = self._video_rect()
             artwork = self.media.get("artwork") or self.media.get("album") or self.media.get("title") or "media"
             paint_artwork(p, thumb, str(artwork), rounded=6)
+        else:
+            card_path = QPainterPath()
+            card_path.addRoundedRect(card, 10, 10)
+            video_path = QPainterPath()
+            video_path.addRoundedRect(self._video_rect(), 6, 6)
+            p.fillPath(card_path.subtracted(video_path), QColor(t.sidebar))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(0, 0, 0, 145))
+        scale = min(self.width() / 400.0, self.height() / 250.0)
+        size = max(26, round(30 * scale))
+        margin = max(8, round(10 * scale))
+        p.drawRoundedRect(QRectF(self.width() - margin - size * 2 - 8,
+                                 margin - 2, size * 2 + 10, size + 4), 7, 7)
+        p.drawRoundedRect(QRectF(20, self.height() - max(42, round(46 * scale)),
+                                 self.width() - 30, max(39, round(43 * scale))),
+                          7, 7)
 
         path = str(self.media.get("path") or "")
         title = str(self.media.get("title") or Path(path).name or
@@ -126,7 +161,7 @@ class MiniPlayer(QWidget):
         font.setPixelSize(12)
         font.setWeight(QFont.Weight.Medium)
         p.setFont(font)
-        p.drawText(QRectF(12, 179, self.width() - 24, 21),
+        p.drawText(self._title_rect,
                    Qt.AlignmentFlag.AlignVCenter,
                    p.fontMetrics().elidedText(title, Qt.TextElideMode.ElideRight,
                                               self.width() - 24))
@@ -135,12 +170,13 @@ class MiniPlayer(QWidget):
         font.setWeight(QFont.Weight.Normal)
         p.setFont(font)
         album_or_folder = self.media.get("album") or Path(path).parent.name or "Media"
-        p.drawText(QRectF(12, 197, self.width() - 130, 14),
+        p.drawText(self._subtitle_rect,
                    Qt.AlignmentFlag.AlignVCenter, str(album_or_folder))
         p.end()
 
     def mousePressEvent(self, event) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
+        if (event.button() == Qt.MouseButton.LeftButton
+                and event.position().y() < self.height() - 44):
             self._drag_offset = event.position().toPoint()
         super().mousePressEvent(event)
 
@@ -148,19 +184,90 @@ class MiniPlayer(QWidget):
         if self._drag_offset is not None and (event.buttons() & Qt.MouseButton.LeftButton):
             parent = self.parentWidget()
             if parent is not None:
-                nx = max(12, min(parent.width() - self.width() - 12,
-                                 self.x() + event.position().toPoint().x()
-                                 - self._drag_offset.x()))
-                self.move(nx, self.y())
+                candidate = QPoint(self.x(), self.y()) + event.position().toPoint() - self._drag_offset
+                self.move(max(12, min(parent.width() - self.width() - 12,
+                                      candidate.x())),
+                          max(12, min(parent.height() - self.height() - 12,
+                                      candidate.y())))
+                self._user_placed = True
+                self.geometryChanged.emit()
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:
         if self._drag_offset is not None:
             parent = self.parentWidget()
-            moved = abs(event.position().toPoint().x() - self._drag_offset.x()) > 12
+            moved = self._user_placed
             self._drag_offset = None
             if parent is not None and moved:
-                self.move(parent.width() - self.width() - 16 if
-                          self.x() + self.width() // 2 >= parent.width() // 2 else 16,
-                          parent.height() - self.height() - 16)
+                QSettings("ARPlayer", "Window").setValue(
+                    "mini_player_position", self.pos())
         super().mouseReleaseEvent(event)
+
+    def restore_saved_position(self, parent: QWidget) -> bool:
+        if self._saved_position is None:
+            return False
+        self.move(self._saved_position)
+        self._clamp_to_parent(parent)
+        self._user_placed = True
+        return True
+
+    def _clamp_to_parent(self, parent: QWidget) -> None:
+        self.move(max(12, min(parent.width() - self.width() - 12, self.x())),
+                  max(12, min(parent.height() - self.height() - 12, self.y())))
+
+    def _resize_from_grip(self, delta: QPoint) -> None:
+        aspect = 1.6
+        width_from_x = self.width() - delta.x()
+        width_from_y = (self.height() + delta.y()) * aspect
+        width = round(width_from_x if abs(delta.x()) > abs(delta.y())
+                      else width_from_y)
+        width = max(260, min(560, width))
+        height = max(165, min(340, round(width / aspect)))
+        parent = self.parentWidget()
+        right_edge = self.x() + self.width()
+        self.resize(width, height)
+        if parent is not None:
+            self.move(max(12, min(parent.width() - width - 12,
+                                  right_edge - width)), self.y())
+        self.geometryChanged.emit()
+
+    def _video_rect(self) -> QRectF:
+        margin = max(8, round(10 * min(self.width() / 400.0,
+                                      self.height() / 250.0)))
+        height = max(50, min(round(self.height() * 0.56),
+                             self.height() - 112))
+        return QRectF(margin, margin, self.width() - margin * 2, height)
+
+
+class _MiniResizeGrip(QWidget):
+    resized = pyqtSignal(QPoint)
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self._origin: QPoint | None = None
+        self.setCursor(Qt.CursorShape.SizeBDiagCursor)
+        self.setToolTip("Resize mini-player")
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        translate_widget_tree(self)
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QColor(theme().muted))
+        for offset in (5, 9, 13):
+            painter.drawLine(2, self.height() - offset,
+                             offset - 1, self.height() - 2)
+        painter.end()
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._origin = event.globalPosition().toPoint()
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._origin is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            delta = event.globalPosition().toPoint() - self._origin
+            self._origin = event.globalPosition().toPoint()
+            self.resized.emit(delta)
+
+    def mouseReleaseEvent(self, event) -> None:
+        self._origin = None

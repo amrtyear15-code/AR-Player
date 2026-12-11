@@ -130,6 +130,11 @@ class TopBar(QWidget):
     def set_sidebar_active(self, active: bool) -> None:
         self.sidebar_button.setActive(bool(active))
 
+    def set_maximized(self, maximized: bool) -> None:
+        self.maximize.set_icon_name("restore" if maximized else "maximize")
+        label = "Restore" if maximized else "Maximize"
+        self.maximize.setToolTip(translator().t(label, label))
+
     def set_media(self, title: str, series: str = "", season: int | None = None,
                   episode: int | None = None) -> None:
         text = title or translator().t("Nothing playing", "Nothing playing")
@@ -150,6 +155,17 @@ class TopBar(QWidget):
         else:
             self.folder_pill.hide()
         self.subtitle.setText("  ·  ".join(pieces))
+
+    def retranslate(self) -> None:
+        translate_widget_tree(self)
+        self.setLayoutDirection(
+            Qt.LayoutDirection.RightToLeft if translator().is_rtl
+            else Qt.LayoutDirection.LeftToRight)
+        if self.opacity.isEnabled():
+            self.opacity.setToolTip(
+                translator().t("Window opacity · {value}%",
+                               "Window opacity · {value}%").format(
+                                   value=self.opacity.value()))
 
     def set_pin(self, value: bool) -> None:
         self.pin.blockSignals(True)

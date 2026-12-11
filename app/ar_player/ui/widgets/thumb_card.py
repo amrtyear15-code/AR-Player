@@ -14,18 +14,23 @@ from .artwork import paint_artwork
 class ThumbCard(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setFixedSize(246, 166)
+        self.setFixedSize(270, 190)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self._time = 0.0
         self._chapter = ""
         self._frame: QPixmap | None = None
         self._seed = "harbour"
+        self._compact = False
         self._shadow = QGraphicsDropShadowEffect(self)
         self._shadow.setBlurRadius(28)
         self._shadow.setOffset(0, 8)
         self._shadow.setColor(QColor(0, 0, 0, 180))
         self.setGraphicsEffect(self._shadow)
         self.hide()
+
+    def set_compact(self, compact: bool) -> None:
+        self._compact = bool(compact)
+        self.setFixedSize(112, 42) if compact else self.setFixedSize(270, 190)
 
     def show_at(self, time_sec: float, chapter: str, x: int, y: int,
                 seed: str = "harbour", frame: QPixmap | None = None) -> None:
@@ -51,7 +56,17 @@ class ThumbCard(QWidget):
         painter.setPen(QColor(tokens.border))
         painter.setBrush(QColor(tokens.elevated))
         painter.drawRoundedRect(rect, 6, 6)
-        preview = QRectF(6, 6, self.width() - 12, self.height() - 44)
+        if self._compact:
+            painter.setPen(QColor(tokens.text))
+            font = painter.font()
+            font.setPixelSize(12)
+            font.setWeight(600)
+            painter.setFont(font)
+            painter.drawText(rect, Qt.AlignmentFlag.AlignCenter,
+                             _clock(self._time, force_hours=True))
+            painter.end()
+            return
+        preview = QRectF(6, 6, self.width() - 12, self.height() - 62)
         if self._frame and not self._frame.isNull():
             painter.save()
             painter.setClipRect(preview)
@@ -75,15 +90,17 @@ class ThumbCard(QWidget):
         font.setPixelSize(12)
         font.setWeight(600)
         painter.setFont(font)
-        painter.drawText(QRectF(10, self.height() - 34, 100, 22),
+        painter.drawText(QRectF(10, self.height() - 54, 100, 22),
                          Qt.AlignmentFlag.AlignVCenter, _clock(self._time))
-        painter.setPen(QColor(tokens.muted))
+        painter.setPen(QColor(tokens.accent))
         font.setPixelSize(11)
-        font.setWeight(400)
+        font.setWeight(600)
         painter.setFont(font)
-        painter.drawText(QRectF(84, self.height() - 34, self.width() - 94, 22),
-                         Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
-                         self._chapter)
+        chapter = self._chapter
+        if chapter:
+            painter.drawText(QRectF(10, self.height() - 32, self.width() - 20, 22),
+                             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                             chapter)
         # accent tick under the card
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(tokens.accent))
@@ -91,8 +108,8 @@ class ThumbCard(QWidget):
         painter.end()
 
 
-def _clock(seconds: float) -> str:
+def _clock(seconds: float, force_hours: bool = False) -> str:
     seconds = max(0, int(seconds or 0))
     h, rem = divmod(seconds, 3600)
     m, s = divmod(rem, 60)
-    return f"{h:02d}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
+    return f"{h:02d}:{m:02d}:{s:02d}" if h or force_hours else f"{m:02d}:{s:02d}"

@@ -19,7 +19,8 @@ from ..theme import theme
 from ..theme.icons import IconFactory
 from ..widgets.accordion_card import AccordionCard
 from ..widgets.artwork import paint_artwork
-from ..widgets.common import Divider, IconButton, clock
+from ..widgets.common import (Divider, IconButton, clock, exec_anchored_menu,
+                              exec_menu_at)
 from ..widgets.equalizer import EqualizerWidget
 from ..widgets.media_row import MediaRow
 from ..widgets.subtitle_timeline import SubtitleTimeline
@@ -324,7 +325,7 @@ class RightSidebar(QWidget):
         play = menu.addAction("Play now")
         remove = menu.addAction("Remove from queue")
         translate_widget_tree(menu)
-        chosen = menu.exec(position)
+        chosen = exec_menu_at(menu, position)
         if chosen is play:
             self.playMedia.emit(row)
         elif chosen is remove:
@@ -337,7 +338,7 @@ class RightSidebar(QWidget):
         play = menu.addAction("Play now")
         remove = menu.addAction("Remove from playlist")
         translate_widget_tree(menu)
-        chosen = menu.exec(position)
+        chosen = exec_menu_at(menu, position)
         if chosen is play:
             self.playMedia.emit(row)
         elif chosen is remove:
@@ -452,7 +453,7 @@ class RightSidebar(QWidget):
         menu = QMenu(self)
         remove = menu.addAction("Remove bookmark")
         translate_widget_tree(menu)
-        chosen = menu.exec(button.mapToGlobal(QPoint(0, button.height())))
+        chosen = exec_anchored_menu(menu, button)
         if chosen is remove:
             self.hub.bookmarks.remove(int(mark["id"]))
             self.refresh_bookmarks()
@@ -1039,6 +1040,13 @@ class RightSidebar(QWidget):
         self.refresh_chapters()
         self.set_media(self._media)
         translate_widget_tree(self)
+
+    def retranslate(self) -> None:
+        self.setLayoutDirection(
+            Qt.LayoutDirection.RightToLeft if translator().is_rtl
+            else Qt.LayoutDirection.LeftToRight)
+        translate_widget_tree(self)
+        self.refresh_all()
 
     def update_position(self, position: float) -> None:
         if self.timeline.isVisible():

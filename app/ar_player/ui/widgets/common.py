@@ -1,13 +1,44 @@
 """Small shared widgets: icon buttons, pills, labels, separators."""
 from __future__ import annotations
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QPainter
+from PyQt6.QtCore import QPoint, QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QAction, QColor, QFont, QPainter
 from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
-                             QWidget)
+                             QApplication, QMenu, QWidget)
 
+from ...i18n import translator
 from ..theme import theme
 from ..theme.icons import IconFactory
+
+
+def exec_menu_at(menu: QMenu, point: QPoint) -> QAction | None:
+    menu.ensurePolished()
+    menu.adjustSize()
+    menu.setLayoutDirection(Qt.LayoutDirection.RightToLeft if translator().is_rtl
+                            else Qt.LayoutDirection.LeftToRight)
+    screen = QApplication.screenAt(point) or QApplication.primaryScreen()
+    if screen is not None:
+        bounds = screen.availableGeometry()
+        size = menu.sizeHint()
+        point = QPoint(
+            max(bounds.left(), min(point.x(), bounds.right() - size.width() + 1)),
+            max(bounds.top(), min(point.y(), bounds.bottom() - size.height() + 1)),
+        )
+    return menu.exec(point)
+
+
+def exec_anchored_menu(menu: QMenu, anchor: QWidget,
+                       offset: QPoint | None = None) -> QAction | None:
+    local = offset if offset is not None else QPoint(0, anchor.height() + 4)
+    point = anchor.mapToGlobal(local)
+    menu.setLayoutDirection(Qt.LayoutDirection.RightToLeft if translator().is_rtl
+                            else Qt.LayoutDirection.LeftToRight)
+    menu.ensurePolished()
+    menu.adjustSize()
+    if translator().is_rtl:
+        point.setX(anchor.mapToGlobal(QPoint(anchor.width(), 0)).x()
+                   - menu.sizeHint().width())
+    return exec_menu_at(menu, point)
 
 
 def clock(seconds: float, force_hours: bool = False) -> str:

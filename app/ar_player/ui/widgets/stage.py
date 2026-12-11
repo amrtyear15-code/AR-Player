@@ -23,12 +23,13 @@ class VideoStage(QWidget):
         self.controller = controller
         self.media: dict = {}
         self._renderer = None
+        self._has_video = False
         self._tick = 0
         self._anim = QTimer(self)
         self._anim.setInterval(45)
         self._anim.timeout.connect(self._animate)
         self._anim.start()
-        self.setMinimumSize(320, 200)
+        self.setMinimumSize(1, 1)
         self.setMouseTracking(True)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
         controller.positionChanged.connect(self._on_position)
@@ -46,11 +47,13 @@ class VideoStage(QWidget):
         if self._renderer is not None and self._renderer.parentWidget() is self:
             self._renderer.setGeometry(self.rect())
 
-    def set_media(self, media: dict) -> None:
+    def set_media(self, media: dict, has_video: bool | None = None) -> None:
         self.media = dict(media or {})
         path = str(self.media.get("path") or "")
-        is_audio = self.media.get("kind") == "audio"
-        is_real_video = bool(path and not is_audio)
+        video_enabled = (self.media.get("kind") != "audio"
+                         if has_video is None else bool(has_video))
+        is_real_video = bool(path and video_enabled)
+        self._has_video = is_real_video
         if self._renderer is not None:
             self._renderer.setVisible(is_real_video)
             if is_real_video and self._renderer.parentWidget() is self:
@@ -58,22 +61,16 @@ class VideoStage(QWidget):
                 self._renderer.raise_()
         self.update()
 
-    def attach_renderer(self, parent: QWidget, geometry=None) -> None:
-        if self._renderer is None:
-            return
-        self._renderer.setParent(parent)
-        self._renderer.setGeometry(geometry or parent.rect())
-        self._renderer.show()
-        self._renderer.raise_()
-
     def restore_renderer(self) -> None:
         if self._renderer is None:
             return
-        self._renderer.setParent(self)
+        if self._renderer.parentWidget() is not self:
+            self._renderer.setParent(self)
         self._renderer.setGeometry(self.rect())
-        self._renderer.setVisible(bool(self.media.get("path")
-                                       and self.media.get("kind") != "audio"))
+        self._renderer.setVisible(self._has_video)
         self._renderer.raise_()
+        self._renderer.update()
+        QTimer.singleShot(0, self._renderer.update)
 
     def _on_position(self, _position: float) -> None:
         if self.isVisible() and self.controller.paused is False:

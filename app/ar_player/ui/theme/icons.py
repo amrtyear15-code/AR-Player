@@ -108,6 +108,7 @@ PATHS: dict[str, str] = {
     "edit": '<path d="M4 20l4.5-1 10-10-3.5-3.5-10 10z"/><path d="M13.5 6.5L17 10"/>',
     "info": '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 8h.1"/>',
     "expand": '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    "theater": '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M9 10l3 2-3 2M15 10l-3 2 3 2"/>',
     "crop": '<path d="M7 3v14h14M3 7h14v14"/>',
     "speed": '<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l4-4"/><circle cx="12" cy="13" r="1.3" fill="#CURRENT" stroke="none"/>',
     "timer": '<circle cx="12" cy="13.5" r="7"/><path d="M12 9.5v4.5l3 2M9 3h6M12 3v2"/>',

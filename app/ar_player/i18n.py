@@ -24,11 +24,13 @@ class Translator:
     def __init__(self, language: str = "en") -> None:
         self.language = language if language in LANGUAGES else "en"
         self._en: dict[str, str] = {}
+        self._ar: dict[str, str] = {}
         self._current: dict[str, str] = {}
         self._load()
 
     def _load(self) -> None:
         self._en = self._read("en")
+        self._ar = self._read("ar")
         self._current = self._read(self.language) if self.language != "en" else dict(self._en)
 
     @staticmethod
@@ -47,6 +49,11 @@ class Translator:
 
     def t(self, key: str, default: str = "") -> str:
         return self._current.get(key) or self._en.get(key) or default or key
+
+    def source_key(self, text: str) -> str:
+        if text in self._en:
+            return text
+        return next((key for key, value in self._ar.items() if value == text), text)
 
     def set_language(self, language: str) -> None:
         if language == self.language:
@@ -74,42 +81,73 @@ def translate_widget_tree(root, current: Translator | None = None) -> None:
     """Translate static Qt widget text and actions under a newly built UI root."""
     catalog = current or _translator
     widgets = [root, *root.findChildren(QObject)]
+
+    def translate(widget, field: str, text: str, setter) -> None:
+        source_property = f"_ar_player_source_{field}"
+        last_property = f"_ar_player_last_{field}"
+        source = widget.property(source_property)
+        if source is None or text != widget.property(last_property):
+            source = catalog.source_key(text)
+        translated = catalog.t(str(source), str(source))
+        setter(translated)
+        widget.setProperty(source_property, str(source))
+        widget.setProperty(last_property, translated)
+
     for widget in widgets:
         if hasattr(widget, "windowTitle") and hasattr(widget, "setWindowTitle"):
             title = widget.windowTitle()
             if title:
-                widget.setWindowTitle(catalog.t(title, title))
+                translate(widget, "windowTitle", title, widget.setWindowTitle)
         if isinstance(widget, (QLabel, QAbstractButton)):
             text = widget.text()
             if text:
-                widget.setText(catalog.t(text, text))
+                translate(widget, "text", text, widget.setText)
         if isinstance(widget, QGroupBox):
             title = widget.title()
             if title:
-                widget.setTitle(catalog.t(title, title))
+                translate(widget, "groupTitle", title, widget.setTitle)
         if hasattr(widget, "toolTip") and hasattr(widget, "setToolTip"):
             tip = widget.toolTip()
             if tip:
-                widget.setToolTip(catalog.t(tip, tip))
+                translate(widget, "toolTip", tip, widget.setToolTip)
         if hasattr(widget, "placeholderText") and hasattr(widget, "setPlaceholderText"):
             placeholder = widget.placeholderText()
             if placeholder:
-                widget.setPlaceholderText(catalog.t(placeholder, placeholder))
+                translate(widget, "placeholder", placeholder, widget.setPlaceholderText)
         if isinstance(widget, QComboBox):
+            sources = list(widget.property("_ar_player_combo_sources") or [])
+            previous = list(widget.property("_ar_player_combo_last") or [])
+            while len(sources) < widget.count():
+                sources.append(None)
+                previous.append(None)
             for index in range(widget.count()):
                 item = widget.itemText(index)
                 if item:
-                    widget.setItemText(index, catalog.t(item, item))
+                    if sources[index] is None or item != previous[index]:
+                        sources[index] = catalog.source_key(item)
+                    translated = catalog.t(str(sources[index]), str(sources[index]))
+                    widget.setItemText(index, translated)
+                    previous[index] = translated
+            widget.setProperty("_ar_player_combo_sources", sources)
+            widget.setProperty("_ar_player_combo_last", previous)
         if hasattr(widget, "actions"):
-            for action in widget.actions():
+            for index, action in enumerate(widget.actions()):
                 text = action.text()
                 if text:
-                    action.setText(catalog.t(text, text))
+                    translate(action, f"action_{index}", text, action.setText)
         if isinstance(widget, QTabWidget):
             for index in range(widget.count()):
                 text = widget.tabText(index)
                 if text:
-                    widget.setTabText(index, catalog.t(text, text))
+                    field = f"tab_{index}"
+                    source = widget.property(f"_ar_player_source_{field}")
+                    last = widget.property(f"_ar_player_last_{field}")
+                    if source is None or text != last:
+                        source = catalog.source_key(text)
+                    translated = catalog.t(str(source), str(source))
+                    widget.setTabText(index, translated)
+                    widget.setProperty(f"_ar_player_source_{field}", str(source))
+                    widget.setProperty(f"_ar_player_last_{field}", translated)
 
 
 __all__ = ["LANGUAGES", "Translator", "translator", "tr", "set_language",

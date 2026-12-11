@@ -27,8 +27,8 @@ def _prepare_environment() -> None:
 
 _prepare_environment()
 
-from PyQt6.QtCore import QObject, QTimer, Qt, pyqtSignal  # noqa: E402
-from PyQt6.QtGui import QIcon  # noqa: E402
+from PyQt6.QtCore import QCoreApplication, QObject, QTimer, Qt, pyqtSignal  # noqa: E402
+from PyQt6.QtGui import QIcon, QSurfaceFormat  # noqa: E402
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
@@ -207,6 +207,11 @@ def main(argv: list[str] | None = None) -> int:
     log.info("%s %s starting (Qt %s)", APP_NAME, APP_VERSION,
              os.environ.get("QT_QPA_PLATFORM", "default"))
 
+    QCoreApplication.setAttribute(
+        Qt.ApplicationAttribute.AA_ShareOpenGLContexts, True)
+    surface_format = QSurfaceFormat.defaultFormat()
+    surface_format.setSwapInterval(0)
+    QSurfaceFormat.setDefaultFormat(surface_format)
     app = QApplication(sys.argv[:1])
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_NAME)

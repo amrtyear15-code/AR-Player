@@ -74,3 +74,58 @@ def test_hotkeys_canonical():
     mapping = default_map()
     assert "play_pause" in mapping
     assert canonical("space") == "Space"
+
+
+def test_properties_dialog_saves_editable_library_metadata(tmp_path, monkeypatch):
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PyQt6.QtWidgets import QApplication
+    from ar_player.ui.dialogs.properties_dialog import PropertiesDialog
+    from ar_player.ui.dialogs import properties_dialog
+
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(properties_dialog.ffmpeg, "probe_media", lambda _path: {})
+    media_path = tmp_path / "Episode.mkv"
+    media_path.write_bytes(b"x" * (2 * 1024 * 1024))
+    db = Database(tmp_path / "properties.db")
+    hub = RepositoryHub(db)
+    media_id = hub.media.get_or_create(
+        str(media_path), title="Episode", kind="video", size=media_path.stat().st_size)
+
+    dialog = PropertiesDialog(hub, dict(hub.media.get(media_id)))
+    assert dialog.file_size.text() == "2.0 MB"
+    assert dialog.show_folder.isEnabled()
+    dialog._set_probe_info({
+        "duration": 125,
+        "format_name": "matroska",
+        "video_codec": "h264",
+        "width": 1920,
+        "height": 1080,
+        "aspect_ratio": "16:9",
+        "fps": 23.976,
+        "bitrate": 5_000_000,
+        "audio_codec": "aac",
+        "sample_rate": 48_000,
+        "channels": 2,
+        "channel_layout": "stereo",
+        "subtitle_tracks": [{"title": "English", "language": "en", "codec": "subrip"}],
+    })
+    assert dialog.container.text() == "matroska"
+    assert dialog._technical["resolution"].text() == "1920 × 1080 (16:9)"
+    assert dialog._technical["fps"].text() == "23.976 fps"
+    assert dialog._technical["audio"].text() == "48 kHz · 2 ch · stereo"
+    assert dialog._technical["subtitles"].text() == "English · en · subrip"
+    dialog.title_edit.setText("The Vault")
+    dialog.series_edit.setText("Example Series")
+    dialog.season_edit.setValue(2)
+    dialog.episode_edit.setValue(4)
+    dialog._save()
+
+    saved = dict(hub.media.get(media_id))
+    assert saved["title"] == "The Vault"
+    assert saved["series"] == "Example Series"
+    assert saved["season"] == 2
+    assert saved["episode"] == 4
+    assert dialog.result() == dialog.DialogCode.Accepted
+    dialog.deleteLater()
+    app.processEvents()
+    db.close()

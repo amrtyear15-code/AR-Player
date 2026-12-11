@@ -16,7 +16,8 @@ from ...i18n import translate_widget_tree, translator
 from ..theme import theme
 from ..theme.icons import IconFactory
 from ..widgets.artwork import paint_artwork
-from ..widgets.common import Divider, IconButton, TagLabel
+from ..widgets.common import (Divider, IconButton, TagLabel, exec_anchored_menu,
+                              exec_menu_at)
 from ..widgets.media_card import MediaCard
 from ..widgets.media_row import MediaRow
 from ..widgets.mini_player import MiniPlayer
@@ -139,7 +140,6 @@ class LibraryPage(QWidget):
 
         self.mini = MiniPlayer(self)
         self.mini.hide()
-        self.mini.queueClicked.connect(self.openDrawer)
         self._resize_timer = QTimer(self)
         self._resize_timer.setSingleShot(True)
         self._resize_timer.timeout.connect(self._relayout)
@@ -167,9 +167,18 @@ class LibraryPage(QWidget):
             self._folder_path = None
         self.refresh()
 
+    def retranslate(self) -> None:
+        self.setLayoutDirection(
+            Qt.LayoutDirection.RightToLeft if translator().is_rtl
+            else Qt.LayoutDirection.LeftToRight)
+        self.back.set_icon_name("forward" if translator().is_rtl else "back")
+        self.forward.set_icon_name("back" if translator().is_rtl else "forward")
+        translate_widget_tree(self)
+        self.refresh()
+
     def set_now_playing(self, media: dict, position: float, duration: float,
                         paused: bool, muted: bool = False) -> None:
-        self.mini.set_media(media, position, duration, paused, self.hub.queue.count(), muted)
+        self.mini.set_media(media, position, duration, paused, muted)
 
     def update_media_progress(self, media_id: int, position: float, duration: float) -> None:
         if duration <= 0:
@@ -526,7 +535,7 @@ class LibraryPage(QWidget):
                 return
         menu = QMenu(self)
         remove = menu.addAction("Remove from Playlist")
-        if menu.exec(position) is remove:
+        if exec_menu_at(menu, position) is remove:
                 self.hub.playlists.remove_item(item_id)
                 self.refresh()
 
@@ -628,7 +637,7 @@ class LibraryPage(QWidget):
             action.setChecked(name == self.sort_name)
             action.triggered.connect(lambda checked=False, n=name: self._apply_sort(n))
         translate_widget_tree(menu)
-        menu.exec(self.sort_button.mapToGlobal(QPoint(0, self.sort_button.height() + 4)))
+        exec_anchored_menu(menu, self.sort_button)
 
     def _apply_sort(self, name: str) -> None:
         self.sort_name = name
@@ -646,7 +655,7 @@ class LibraryPage(QWidget):
             action.setChecked(name == self.filter_name)
             action.triggered.connect(lambda checked=False, n=name: self._set_filter(n))
         translate_widget_tree(menu)
-        menu.exec(self.filter_button.mapToGlobal(QPoint(0, self.filter_button.height() + 4)))
+        exec_anchored_menu(menu, self.filter_button)
 
     def _toggle_bookmark(self, row: dict) -> None:
         media_id = int(row.get("id") or 0)
@@ -690,7 +699,7 @@ class LibraryPage(QWidget):
         menu.addSeparator()
         details = menu.addAction("Properties && Metadata")
         translate_widget_tree(menu)
-        chosen = menu.exec(position)
+        chosen = exec_menu_at(menu, position)
         media_id = int(row.get("id") or 0)
         if chosen is play:
             self.playMedia.emit(row)
@@ -715,8 +724,7 @@ class LibraryPage(QWidget):
         elif chosen is add_aud:
             self.actionRequested.emit("audio", row)
         elif chosen is details:
-            from ..windows.dialogs import MediaPropertiesDialog
-            MediaPropertiesDialog(row, self).exec()
+            self.actionRequested.emit("properties", row)
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)

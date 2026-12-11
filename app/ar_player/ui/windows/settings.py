@@ -487,6 +487,13 @@ class SettingsWindow(QDialog):
         set_language(code)
         self.languageChanged.emit(code)
 
+    def retranslate(self) -> None:
+        translate_widget_tree(self)
+        self.setLayoutDirection(
+            Qt.LayoutDirection.RightToLeft if translator().is_rtl
+            else Qt.LayoutDirection.LeftToRight)
+        self._select(self._active_category)
+
     def _build_privacy(self) -> None:
         _, _, layout = self._page("privacy")
         box, form, outer = self._form_panel("Playback history")
